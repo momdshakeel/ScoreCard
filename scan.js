@@ -14,10 +14,25 @@
     "EICHERMOT","HEROMOTOCO","BAJAJ-AUTO","INDUSINDBK","SBILIFE","HDFCLIFE","TATACONSUM","BPCL",
     "IOC","GAIL","VEDL","HINDALCO","DLF","ZOMATO","PIDILITIND","SIEMENS","ABB","BOSCHLTD","DMART"];
 
+  const BASE_RANK = { "Breakout": 4, "Base": 3, "Weak BO": 2, "—": 1 };
+  const SORT_KEYS = {
+    symbol:   r => (r.symbol || "").toUpperCase(),
+    price:    r => (r.price != null ? r.price : -Infinity),
+    basic:    r => (r.basicPercent != null ? r.basicPercent : -1),
+    weighted: r => (r.weighted != null ? r.weighted : -1),
+    final:    r => (r.finalScore != null ? r.finalScore : -1),
+    tt:       r => (r.ttCount != null ? r.ttCount : -1),
+    base:     r => (BASE_RANK[r.baseStatus] || 0),
+    inst:     r => (r.instPass != null ? r.instPass : -1)
+  };
+
   let symbols = [];
   let results = [];
   let scanning = false;
   let stopRequested = false;
+
+  let sortCol = "final";
+  let sortDir = "desc";
 
   async function loadSymbols() {
     const candidates = ["nse_total.json", "nse500.json"];
@@ -81,13 +96,32 @@
     if (st) st.textContent = text || "";
   }
 
+  function updateSortIndicators() {
+    document.querySelectorAll('#scanTable thead th[data-sort]').forEach(th => {
+      const col = th.dataset.sort;
+      const arrow = th.querySelector('.sort-arrow');
+      th.classList.toggle('sort-active', col === sortCol);
+      if (arrow) arrow.textContent = (col === sortCol) ? (sortDir === 'asc' ? '▲' : '▼') : '↕';
+    });
+  }
+
   function renderTable() {
     if (!tbody) return;
     const th = parseFloat($("scanThreshold").value);
     const min = isNaN(th) ? 0 : th;
+    const keyFn = SORT_KEYS[sortCol] || SORT_KEYS.final;
+
     const list = results
       .filter(r => !r.error && r.finalScore >= min)
-      .sort((a, b) => b.finalScore - a.finalScore);
+      .sort((a, b) => {
+        const ka = keyFn(a), kb = keyFn(b);
+        if (typeof ka === 'string' || typeof kb === 'string') {
+          const sa = String(ka || '').toUpperCase();
+          const sb = String(kb || '').toUpperCase();
+          return sortDir === 'asc' ? sa.localeCompare(sb) : sb.localeCompare(sa);
+        }
+        return sortDir === 'asc' ? ka - kb : kb - ka;
+      });
 
     tbody.innerHTML = list.map(r => {
       const cls = r.finalScore >= 80 ? "good" : (r.finalScore >= 60 ? "mid" : "bad");
@@ -113,6 +147,8 @@
         app.searchStock(sym);
       });
     });
+
+    updateSortIndicators();
   }
 
   function saveResults() {
@@ -136,10 +172,19 @@
   }
 
   function exportCSV() {
+    const keyFn = SORT_KEYS[sortCol] || SORT_KEYS.final;
     const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Trend Template","Base","Institutional"]];
     results
       .filter(r => !r.error)
-      .sort((a, b) => b.finalScore - a.finalScore)
+      .sort((a, b) => {
+        const ka = keyFn(a), kb = keyFn(b);
+        if (typeof ka === 'string' || typeof kb === 'string') {
+          const sa = String(ka || '').toUpperCase();
+          const sb = String(kb || '').toUpperCase();
+          return sortDir === 'asc' ? sa.localeCompare(sb) : sb.localeCompare(sa);
+        }
+        return sortDir === 'asc' ? ka - kb : kb - ka;
+      })
       .forEach(r => rows.push([
         r.symbol,
         r.price != null ? r.price.toFixed(2) : "",
@@ -243,6 +288,20 @@
     exportBtn.addEventListener("click", exportCSV);
     threshold.addEventListener("input", renderTable);
 
+    document.querySelectorAll('#scanTable thead th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const col = th.dataset.sort;
+        if (sortCol === col) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortCol = col;
+          sortDir = (col === 'symbol' || col === 'base') ? 'asc' : 'desc';
+        }
+        renderTable();
+      });
+    });
+
+    updateSortIndicators();
     loadSaved();
   }
 
