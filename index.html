@@ -197,6 +197,7 @@
   .inst-badge.fail { background:#fbe2e2; color:#9e2c2c; }
   .inst-badge.na { background:#eef3fc; color:#5a6f8c; }
 
+  /* NSE Total Market scanner */
   .scan-controls { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
   .scan-controls label { font-size:.85rem; font-weight:600; color:#1f3f6b; }
   .scan-controls input[type="number"] { width:70px; padding:6px 8px; border:1px solid #bcc9dd; border-radius:8px; font-family:inherit; font-size:.85rem; }
@@ -214,12 +215,13 @@
   #scanTable .badge.mid { background:#fff3cd; color:#856404; }
   #scanTable .badge.bad { background:#fbe2e2; color:#9e2c2c; }
   .scan-note { font-size:.78rem; color:#5a6f8c; margin-top:10px; }
-   #scanTable thead th[data-sort] { cursor:pointer; user-select:none; }
+
+  /* Sortable headers */
+  #scanTable thead th[data-sort] { cursor:pointer; user-select:none; }
   #scanTable thead th[data-sort]:hover { background:#dce6f5; }
   #scanTable thead th.sort-active { background:#d7e7fc; color:#0b3d91; }
   #scanTable thead th .sort-arrow { font-size:.7rem; margin-left:4px; opacity:.55; }
   #scanTable thead th.sort-active .sort-arrow { opacity:1; }
- 
 </style>
 </head>
 <body>
@@ -462,10 +464,7 @@
     <div class="scan-progress"><div id="scanProgressFill"></div></div>
     <div id="scanTableWrap">
       <table id="scanTable">
-        
-       
-       
-               <thead>
+        <thead>
           <tr>
             <th data-sort="symbol">Symbol <span class="sort-arrow">↕</span></th>
             <th data-sort="price">Price <span class="sort-arrow">↕</span></th>
@@ -477,15 +476,12 @@
             <th data-sort="inst">Inst <span class="sort-arrow">↕</span></th>
           </tr>
         </thead>
-
-
-       
         <tbody></tbody>
       </table>
     </div>
     <p class="scan-note">
-      Uses <code>nse_total.json</code> if present (run <code>fetch_nse_total.py</code> to generate), otherwise falls back to <code>nse500.json</code>.
-      Click any row to load it into the checklist and chart.
+      Uses <code>nse_total.json</code> if present, otherwise falls back to <code>nse500.json</code>.
+      Click any column header to sort. Click any row to load it into the checklist and chart.
     </p>
   </div>
 
@@ -1390,7 +1386,6 @@
     ttDetails.count = [ttDetails.c1, ttDetails.c2, ttDetails.c3, ttDetails.c4,
                        ttDetails.c5, ttDetails.c6, ttDetails.c7, ttDetails.c8].filter(Boolean).length;
 
-    /* ---------- Institutional / Stage-2 filters ---------- */
     const adlNH = computeADLNewHigh6m(rows);
     const liq = computeLiquidity(rows, 20, 5e7);
     const rsLineNH = computeRSLineNewHigh(closes, benchmarkCloses, 252);
@@ -1935,6 +1930,6 @@
   updateAll();
 })();
 </script>
-<script src="scan.js"></script>
+<script src="scan.js?v=2"></script>
 </body>
 </html>
