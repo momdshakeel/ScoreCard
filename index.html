@@ -161,7 +161,7 @@
   /* ============== CHART TAB ============== */
   .chart-controls {
     display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-    margin-bottom: 14px; padding: 0 4px;
+    margin-bottom: 10px; padding: 0 4px;
   }
   .chart-controls .tf-label { font-weight: 600; color: #102a4b; font-size: .9rem; margin-right: 4px; }
   .tf-btn {
@@ -175,6 +175,21 @@
     margin-left: auto; font-weight: 700; color: #0b1a33; font-size: 1rem;
     background: #eef3fc; padding: 5px 14px; border-radius: 20px;
   }
+  .ov-toggle {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 0.82rem; color: #1f3f6b; cursor: pointer;
+    padding: 4px 11px; border-radius: 16px; background: #f0f6fe;
+    user-select: none; transition: background .1s;
+    border: 1px solid transparent;
+  }
+  .ov-toggle:hover { background: #e2ebf6; }
+  .ov-toggle input { cursor: pointer; accent-color: #1a6ed8; margin: 0; }
+  .ov-toggle .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .sub-select {
+    padding: 6px 14px; border-radius: 10px; border: 1px solid #bcc9dd;
+    font-size: 0.85rem; font-family: inherit; color: #1f3f6b;
+    background: white; cursor: pointer; font-weight: 600;
+  }
   .chart-wrap {
     background: #ffffff; border-radius: 18px; border: 1px solid #e6ecf5;
     padding: 12px; position: relative;
@@ -185,12 +200,18 @@
     height: 480px; gap: 14px; color: #8aa0bd; font-size: .95rem;
   }
   #chartEmpty i { color: #bcc9dd; }
-  .chart-legend {
-    display: flex; gap: 18px; margin-top: 12px; padding: 0 4px;
-    font-size: .82rem; color: #4a6085; flex-wrap: wrap;
+  #subChartWrap { display: none; margin-top: 12px; }
+  #subChartContainer { width: 100%; height: 170px; }
+  #subChartLabel {
+    font-size: 0.78rem; color: #5a6f8c; font-weight: 700;
+    padding: 2px 8px 8px 8px; text-transform: uppercase; letter-spacing: 0.4px;
   }
-  .chart-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
-  .chart-legend .swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+  .chart-legend {
+    display: flex; gap: 14px; margin-top: 12px; padding: 0 4px;
+    font-size: .8rem; color: #4a6085; flex-wrap: wrap;
+  }
+  .chart-legend .lg { display: inline-flex; align-items: center; gap: 5px; }
+  .chart-legend .sw { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 </style>
 </head>
 <body>
@@ -361,9 +382,9 @@
     </div>
   </div>
 
-  <!-- ================= TAB 3: PRICE CHART ================= -->
+  <!-- ================= TAB 3: CHART ================= -->
   <div id="tab-chart" class="tab-content">
-    <h3 style="margin-bottom:16px;color:#102a4b;"><i class="fas fa-chart-area" style="color:#1a6ed8;"></i> 5-Year Price Chart</h3>
+    <h3 style="margin-bottom:16px;color:#102a4b;"><i class="fas fa-chart-area" style="color:#1a6ed8;"></i> 5-Year Price Chart with Indicators</h3>
 
     <div class="chart-controls">
       <span class="tf-label">Timeframe:</span>
@@ -374,6 +395,27 @@
       <span class="chart-symbol" id="chartSymbol">—</span>
     </div>
 
+    <div class="chart-controls">
+      <span class="tf-label">Overlays:</span>
+      <label class="ov-toggle"><input type="checkbox" id="ovEMA10" checked><span class="swatch" style="background:#00bcd4;"></span> EMA 10</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovEMA20" checked><span class="swatch" style="background:#e91e63;"></span> EMA 20</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovEMA50" checked><span class="swatch" style="background:#2962ff;"></span> EMA 50</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovEMA200" checked><span class="swatch" style="background:#ff9800;"></span> EMA 200</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovATR"><span class="swatch" style="background:#ff9800;"></span> ATR Bands</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovVol">📊 Volume</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovCross">🎯 Cross Markers</label>
+    </div>
+
+    <div class="chart-controls">
+      <span class="tf-label">Sub-indicator:</span>
+      <select id="subIndicator" class="sub-select">
+        <option value="none">None</option>
+        <option value="rsi">RSI (14)</option>
+        <option value="mfi">MFI (14)</option>
+        <option value="macd">MACD (12,26,9)</option>
+      </select>
+    </div>
+
     <div class="chart-wrap">
       <div id="chartContainer"></div>
       <div id="chartEmpty">
@@ -382,12 +424,21 @@
       </div>
     </div>
 
+    <div id="subChartWrap">
+      <div class="chart-wrap" style="padding:8px 12px 12px 12px;">
+        <div id="subChartLabel">—</div>
+        <div id="subChartContainer"></div>
+      </div>
+    </div>
+
     <div class="chart-legend">
-      <span class="lg"><span class="swatch" style="background:#26a69a;"></span> Up day</span>
-      <span class="lg"><span class="swatch" style="background:#ef5350;"></span> Down day</span>
-      <span class="lg"><span class="swatch" style="background:#2962ff;"></span> EMA 50</span>
-      <span class="lg"><span class="swatch" style="background:#ff9800;"></span> EMA 200</span>
-      <span style="margin-left:auto;color:#8aa0bd;">Hover for price · scroll to zoom · drag to pan</span>
+      <span class="lg"><span class="sw" style="background:#26a69a;"></span> Up day</span>
+      <span class="lg"><span class="sw" style="background:#ef5350;"></span> Down day</span>
+      <span class="lg"><span class="sw" style="background:#00bcd4;"></span> EMA 10</span>
+      <span class="lg"><span class="sw" style="background:#e91e63;"></span> EMA 20</span>
+      <span class="lg"><span class="sw" style="background:#2962ff;"></span> EMA 50</span>
+      <span class="lg"><span class="sw" style="background:#ff9800;"></span> EMA 200</span>
+      <span style="margin-left:auto;color:#8aa0bd;">Hover for prices · scroll to zoom · drag to pan · synced panes</span>
     </div>
   </div>
 
@@ -397,33 +448,25 @@
   </div>
 </div>
 
-<!-- Lightweight Charts (TradingView) — must load before our script -->
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 
 <script>
 (function () {
   "use strict";
 
-  /* ============================================================
-     CONFIG
-     ============================================================ */
+  /* ============================================================ CONFIG */
   const CUSTOM_PROXY = 'https://yahoo-proxy.momd-shakeel.workers.dev';
 
   const PROXIES = [];
-  if (CUSTOM_PROXY) {
-    PROXIES.push({ name: 'worker', fn: u => CUSTOM_PROXY + '?url=' + encodeURIComponent(u) });
-  }
+  if (CUSTOM_PROXY) PROXIES.push({ name: 'worker', fn: u => CUSTOM_PROXY + '?url=' + encodeURIComponent(u) });
   PROXIES.push(
     { name: 'corsproxy.io', fn: u => 'https://corsproxy.io/?url=' + encodeURIComponent(u) },
     { name: 'allorigins',   fn: u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u) },
     { name: 'codetabs',     fn: u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u) }
   );
-
   const YAHOO_HOSTS = ['query2.finance.yahoo.com', 'query1.finance.yahoo.com'];
 
-  /* ============================================================
-     CHECKLIST
-     ============================================================ */
+  /* ============================================================ CHECKLIST */
   const checklistData = [
     { group: 'A', id: 'a1',  label: 'Stock must be in an uptrend', weight: 'high' },
     { group: 'A', id: 'a2',  label: 'Price above 10, 20, 50 and 200 EMA', weight: 'high' },
@@ -444,7 +487,6 @@
     { group: 'D', id: 'd1',  label: 'Stock fundamentals are strong', weight: 'high' },
     { group: 'D', id: 'd2',  label: 'Avoid stocks with weak fundamentals', weight: 'high' }
   ];
-
   const weightMap      = { high: 10, medium: 7, low: 4 };
   const weightLabelMap = { high: '🔴 High', medium: '🟡 Medium', low: '🟢 Low' };
 
@@ -500,9 +542,7 @@
   const getCheckedCount = () => getCheckedIds().length;
   const getTotalItems   = () => getAllIds().length;
 
-  /* ============================================================
-     INDICATOR MATH
-     ============================================================ */
+  /* ============================================================ INDICATORS */
   function ema(arr, period) {
     const k = 2 / (period + 1);
     const out = new Array(arr.length).fill(null);
@@ -634,9 +674,6 @@
     return Array.from(map.values());
   }
 
-  /* ============================================================
-     ANALYSIS
-     ============================================================ */
   function atrBucket(m) {
     if (m == null || !isFinite(m)) return '3-5';
     if (m <= 3) return '0-3';
@@ -645,6 +682,8 @@
     if (m <= 10) return '7-10';
     return '10+';
   }
+
+  /* ============================================================ ANALYZE */
   function analyze(rows) {
     const closes = rows.map(r => r.c);
     const last = rows.length - 1;
@@ -707,7 +746,11 @@
 
     return {
       auto, bucket,
-      emas: { ema50: e50, ema200: e200 },
+      series: {
+        ema10: e10, ema20: e20, ema50: e50, ema200: e200,
+        atr: atrArr, rsi: rsiArr, mfi: mfiArr,
+        macd, signal, hist
+      },
       metrics: {
         price: close, rsi: rsiV, mfi: mfiV,
         macd: macdV, macdSignal: sigV, hist: histV,
@@ -720,9 +763,7 @@
     };
   }
 
-  /* ============================================================
-     YAHOO FETCH
-     ============================================================ */
+  /* ============================================================ YAHOO */
   async function tryProxy(proxy, url, timeoutMs) {
     const target = proxy.fn(url);
     const ctrl = new AbortController();
@@ -733,7 +774,7 @@
       const text = await res.text();
       let json;
       try { json = JSON.parse(text); }
-      catch { throw new Error('non-JSON response (' + text.slice(0, 60).replace(/\s+/g, ' ') + '…)'); }
+      catch { throw new Error('non-JSON (' + text.slice(0, 60).replace(/\s+/g, ' ') + '…)'); }
       if (!json || !json.chart) throw new Error('missing .chart');
       if (json.chart.error) throw new Error('chart error: ' + (json.chart.error.description || json.chart.error.code || 'unknown'));
       const r = json.chart.result && json.chart.result[0];
@@ -775,9 +816,7 @@
     throw err;
   }
 
-  /* ============================================================
-     UI — MAIN TAB
-     ============================================================ */
+  /* ============================================================ UI MAIN */
   const statusLine = document.getElementById('statusLine');
   const metricsGrid = document.getElementById('metricsGrid');
   const searchBtn = document.getElementById('searchBtn');
@@ -829,132 +868,287 @@
     updateAll();
   }
 
-  /* ============================================================
-     PRICE CHART (Lightweight Charts)
-     ============================================================ */
+  /* ============================================================ CHART */
   let priceChart = null;
+  let subChart = null;
   let candleSeries = null;
-  let ema50Series = null;
-  let ema200Series = null;
-  let lastRows = null;
-  let lastEmas = null;
-  let chartSymbol = '';
-  let chartYears = 5;
+  let ema10Series = null, ema20Series = null, ema50Series = null, ema200Series = null;
+  let atrUpperSeries = null, atrLowerSeries = null, volumeSeries = null;
+  let lastRows = null, lastSeries = null;
+  let chartSymbol = '', chartYears = 5;
 
   const chartContainer = document.getElementById('chartContainer');
   const chartEmpty     = document.getElementById('chartEmpty');
   const chartSymbolEl  = document.getElementById('chartSymbol');
+  const subChartWrap   = document.getElementById('subChartWrap');
+  const subChartContainer = document.getElementById('subChartContainer');
+  const subChartLabel  = document.getElementById('subChartLabel');
 
-  function ensureChart() {
+  function ensureMainChart() {
     if (priceChart) return;
     if (typeof LightweightCharts === 'undefined') {
       chartEmpty.innerHTML = '<i class="fas fa-triangle-exclamation" style="font-size:2.5rem;color:#d9a13a;"></i>' +
-        '<p style="color:#856404;">Chart library failed to load. Check your internet connection and reload.</p>';
+        '<p style="color:#856404;">Chart library failed to load. Check internet connection and reload.</p>';
       return;
     }
-    const width = chartContainer.clientWidth || 800;
     priceChart = LightweightCharts.createChart(chartContainer, {
-      width: width,
+      width: chartContainer.clientWidth || 800,
       height: 480,
-      layout: {
-        background: { color: '#ffffff' },
-        textColor: '#1d2b44',
-        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-        fontSize: 12
-      },
-      grid: {
-        vertLines: { color: '#eef2f8' },
-        horzLines: { color: '#eef2f8' }
-      },
+      layout: { background: { color: '#ffffff' }, textColor: '#1d2b44',
+        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", fontSize: 12 },
+      grid: { vertLines: { color: '#eef2f8' }, horzLines: { color: '#eef2f8' } },
       crosshair: {
         mode: LightweightCharts.CrosshairMode.Normal,
         vertLine: { color: '#8da1c0', width: 1, style: LightweightCharts.LineStyle.Dashed, labelBackgroundColor: '#1a6ed8' },
         horzLine: { color: '#8da1c0', width: 1, style: LightweightCharts.LineStyle.Dashed, labelBackgroundColor: '#1a6ed8' }
       },
-      rightPriceScale: { borderColor: '#dce5f2', scaleMargins: { top: 0.08, bottom: 0.08 } },
-      timeScale: {
-        borderColor: '#dce5f2',
-        timeVisible: false,
-        rightOffset: 5,
-        barSpacing: 6
-      },
+      rightPriceScale: { borderColor: '#dce5f2', scaleMargins: { top: 0.08, bottom: 0.12 } },
+      timeScale: { borderColor: '#dce5f2', timeVisible: false, rightOffset: 5, barSpacing: 6 },
       handleScroll: { mouseWheel: true, pressedMouseMove: true },
       handleScale: { mouseWheel: true, pinch: true }
     });
 
+    // Volume (bottom band)
+    volumeSeries = priceChart.addHistogramSeries({
+      priceFormat: { type: 'volume' },
+      priceScaleId: 'vol',
+      priceLineVisible: false, lastValueVisible: false,
+      color: 'rgba(38,166,154,0.5)'
+    });
+    priceChart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.88, bottom: 0 } });
+
+    // ATR bands
+    atrLowerSeries = priceChart.addLineSeries({ color: 'rgba(255,152,0,0.55)', lineWidth: 1, lineStyle: 2,
+      crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    atrUpperSeries = priceChart.addLineSeries({ color: 'rgba(255,152,0,0.55)', lineWidth: 1, lineStyle: 2,
+      crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+
+    // Candles
     candleSeries = priceChart.addCandlestickSeries({
-      upColor:       '#26a69a',
-      downColor:     '#ef5350',
-      borderUpColor: '#26a69a',
-      borderDownColor: '#ef5350',
-      wickUpColor:   '#26a69a',
-      wickDownColor: '#ef5350'
+      upColor: '#26a69a', downColor: '#ef5350',
+      borderUpColor: '#26a69a', borderDownColor: '#ef5350',
+      wickUpColor: '#26a69a', wickDownColor: '#ef5350'
     });
 
-    ema50Series = priceChart.addLineSeries({
-      color: '#2962ff',
-      lineWidth: 2,
-      crosshairMarkerVisible: false,
-      priceLineVisible: false,
-      lastValueVisible: false
-    });
+    // EMAs (on top)
+    ema10Series  = priceChart.addLineSeries({ color: '#00bcd4', lineWidth: 1, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    ema20Series  = priceChart.addLineSeries({ color: '#e91e63', lineWidth: 1, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    ema50Series  = priceChart.addLineSeries({ color: '#2962ff', lineWidth: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    ema200Series = priceChart.addLineSeries({ color: '#ff9800', lineWidth: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
 
-    ema200Series = priceChart.addLineSeries({
-      color: '#ff9800',
-      lineWidth: 2,
-      crosshairMarkerVisible: false,
-      priceLineVisible: false,
-      lastValueVisible: false
-    });
-
-    window.addEventListener('resize', resizeChart);
+    window.addEventListener('resize', resizeCharts);
   }
 
-  function resizeChart() {
-    if (priceChart && chartContainer.clientWidth > 0) {
+  function resizeCharts() {
+    if (priceChart && chartContainer.clientWidth > 0)
       priceChart.applyOptions({ width: chartContainer.clientWidth });
+    if (subChart && subChartContainer.clientWidth > 0)
+      subChart.applyOptions({ width: subChartContainer.clientWidth });
+  }
+
+  /* --- data builders --- */
+  function buildLineData(arr, cutoff) {
+    const out = [];
+    for (let i = 0; i < lastRows.length; i++) {
+      const r = lastRows[i];
+      if (r.t < cutoff) continue;
+      const v = arr[i];
+      if (v == null || !isFinite(v)) continue;
+      out.push({ time: Math.floor(r.t / 1000), value: v });
     }
+    return out;
+  }
+  function buildATRBand(ema50, atrArr, cutoff, mult) {
+    const out = [];
+    for (let i = 0; i < lastRows.length; i++) {
+      const r = lastRows[i];
+      if (r.t < cutoff) continue;
+      const e = ema50[i], a = atrArr[i];
+      if (e == null || a == null) continue;
+      out.push({ time: Math.floor(r.t / 1000), value: e + a * mult });
+    }
+    return out;
+  }
+  function buildVolumeData(cutoff) {
+    const out = [];
+    for (let i = 0; i < lastRows.length; i++) {
+      const r = lastRows[i];
+      if (r.t < cutoff) continue;
+      out.push({
+        time: Math.floor(r.t / 1000),
+        value: r.v,
+        color: r.c >= r.o ? 'rgba(38,166,154,0.45)' : 'rgba(239,83,80,0.45)'
+      });
+    }
+    return out;
+  }
+  function buildCrossMarkers(cutoff) {
+    const markers = [];
+    for (let i = 1; i < lastRows.length; i++) {
+      const r = lastRows[i];
+      if (r.t < cutoff) continue;
+      const e10 = lastSeries.ema10[i], e20 = lastSeries.ema20[i];
+      const p10 = lastSeries.ema10[i - 1], p20 = lastSeries.ema20[i - 1];
+      if (e10 == null || e20 == null || p10 == null || p20 == null) continue;
+      const time = Math.floor(r.t / 1000);
+      if (e10 > e20 && p10 <= p20)
+        markers.push({ time, position: 'belowBar', color: '#26a69a', shape: 'arrowUp', text: 'GC' });
+      else if (e10 < e20 && p10 >= p20)
+        markers.push({ time, position: 'aboveBar', color: '#ef5350', shape: 'arrowDown', text: 'DC' });
+    }
+    return markers;
+  }
+  function buildMacdHist(cutoff) {
+    const out = [];
+    for (let i = 0; i < lastRows.length; i++) {
+      const r = lastRows[i];
+      if (r.t < cutoff) continue;
+      const v = lastSeries.hist[i];
+      if (v == null || !isFinite(v)) continue;
+      out.push({
+        time: Math.floor(r.t / 1000), value: v,
+        color: v >= 0 ? 'rgba(38,166,154,0.6)' : 'rgba(239,83,80,0.6)'
+      });
+    }
+    return out;
+  }
+
+  function setIfChecked(id, series, arr, cutoff) {
+    if (document.getElementById(id).checked) series.setData(buildLineData(arr, cutoff));
+    else series.setData([]);
   }
 
   function renderChart() {
-    if (!lastRows || !lastEmas) return;
-
+    if (!lastRows || !lastSeries) return;
     chartEmpty.style.display = 'none';
     chartContainer.style.display = 'block';
-
-    ensureChart();
-    if (!priceChart) return;  // library not loaded
+    ensureMainChart();
+    if (!priceChart) return;
 
     chartSymbolEl.textContent = chartSymbol + ' · ' + chartYears + 'Y';
+    const cutoff = Date.now() - chartYears * 365.25 * 86400000;
 
-    const cutoff = Date.now() - chartYears * 365.25 * 24 * 60 * 60 * 1000;
-    let startIdx = lastRows.findIndex(r => r.t >= cutoff);
-    if (startIdx === -1) startIdx = 0;
-
+    // Candles
     const candleData = [];
-    const ema50Data = [];
-    const ema200Data = [];
-
-    for (let i = startIdx; i < lastRows.length; i++) {
+    for (let i = 0; i < lastRows.length; i++) {
       const r = lastRows[i];
-      const time = Math.floor(r.t / 1000);  // UNIX seconds
-      candleData.push({ time, open: r.o, high: r.h, low: r.l, close: r.c });
-      if (lastEmas.ema50[i] != null)   ema50Data.push({ time, value: lastEmas.ema50[i] });
-      if (lastEmas.ema200[i] != null)  ema200Data.push({ time, value: lastEmas.ema200[i] });
+      if (r.t < cutoff) continue;
+      candleData.push({ time: Math.floor(r.t / 1000), open: r.o, high: r.h, low: r.l, close: r.c });
+    }
+    candleSeries.setData(candleData);
+
+    // EMAs
+    setIfChecked('ovEMA10',  ema10Series,  lastSeries.ema10,  cutoff);
+    setIfChecked('ovEMA20',  ema20Series,  lastSeries.ema20,  cutoff);
+    setIfChecked('ovEMA50',  ema50Series,  lastSeries.ema50,  cutoff);
+    setIfChecked('ovEMA200', ema200Series, lastSeries.ema200, cutoff);
+
+    // ATR bands
+    if (document.getElementById('ovATR').checked) {
+      atrUpperSeries.setData(buildATRBand(lastSeries.ema50, lastSeries.atr, cutoff, +3));
+      atrLowerSeries.setData(buildATRBand(lastSeries.ema50, lastSeries.atr, cutoff, -3));
+    } else {
+      atrUpperSeries.setData([]); atrLowerSeries.setData([]);
     }
 
-    candleSeries.setData(candleData);
-    ema50Series.setData(ema50Data);
-    ema200Series.setData(ema200Data);
+    // Volume
+    if (document.getElementById('ovVol').checked) volumeSeries.setData(buildVolumeData(cutoff));
+    else volumeSeries.setData([]);
 
-    // If chart tab is active, fit content now
+    // Cross markers
+    if (document.getElementById('ovCross').checked) candleSeries.setMarkers(buildCrossMarkers(cutoff));
+    else candleSeries.setMarkers([]);
+
+    // Fit if visible
     if (document.getElementById('tab-chart').classList.contains('active')) {
       priceChart.applyOptions({ width: chartContainer.clientWidth });
       priceChart.timeScale().fitContent();
     }
+
+    renderSubChart(cutoff);
   }
 
-  /* timeframe buttons */
+  function renderSubChart(cutoff) {
+    const sel = document.getElementById('subIndicator').value;
+    if (sel === 'none' || !lastRows || !lastSeries) {
+      if (subChart) { subChart.remove(); subChart = null; }
+      subChartWrap.style.display = 'none';
+      return;
+    }
+    subChartWrap.style.display = 'block';
+    const labels = { rsi: 'RSI (14)', mfi: 'MFI (14)', macd: 'MACD (12, 26, 9) — blue MACD · orange Signal · green/red Histogram' };
+    subChartLabel.textContent = labels[sel] || '—';
+
+    if (!subChart || subChart._type !== sel) {
+      if (subChart) { subChart.remove(); subChart = null; }
+      subChartContainer.innerHTML = '';
+      subChart = LightweightCharts.createChart(subChartContainer, {
+        width: subChartContainer.clientWidth || 800,
+        height: 170,
+        layout: { background: { color: '#ffffff' }, textColor: '#1d2b44', fontSize: 11 },
+        grid: { vertLines: { color: '#eef2f8' }, horzLines: { color: '#eef2f8' } },
+        rightPriceScale: { borderColor: '#dce5f2' },
+        timeScale: { borderColor: '#dce5f2', timeVisible: true },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+      });
+      subChart._type = sel;
+      subChart._series = [];
+
+      if (sel === 'rsi' || sel === 'mfi') {
+        const color = sel === 'rsi' ? '#7e57c2' : '#ff9800';
+        const s = subChart.addLineSeries({ color, lineWidth: 2, crosshairMarkerVisible: true });
+        if (sel === 'rsi') {
+          s.createPriceLine({ price: 70, color: '#ef5350', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '70' });
+          s.createPriceLine({ price: 50, color: '#8aa0bd', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: '50' });
+          s.createPriceLine({ price: 30, color: '#26a69a', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '30' });
+        } else {
+          s.createPriceLine({ price: 80, color: '#ef5350', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '80' });
+          s.createPriceLine({ price: 20, color: '#26a69a', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '20' });
+        }
+        subChart._main = s;
+      } else if (sel === 'macd') {
+        subChart._hist = subChart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
+        subChart._macd = subChart.addLineSeries({ color: '#2962ff', lineWidth: 2 });
+        subChart._signal = subChart.addLineSeries({ color: '#ff9800', lineWidth: 2 });
+      }
+      syncTimeScales();
+    }
+
+    if (sel === 'rsi') subChart._main.setData(buildLineData(lastSeries.rsi, cutoff));
+    else if (sel === 'mfi') subChart._main.setData(buildLineData(lastSeries.mfi, cutoff));
+    else if (sel === 'macd') {
+      subChart._hist.setData(buildMacdHist(cutoff));
+      subChart._macd.setData(buildLineData(lastSeries.macd, cutoff));
+      subChart._signal.setData(buildLineData(lastSeries.signal, cutoff));
+    }
+
+    if (document.getElementById('tab-chart').classList.contains('active')) {
+      subChart.applyOptions({ width: subChartContainer.clientWidth });
+      subChart.timeScale().fitContent();
+    }
+  }
+
+  function syncTimeScales() {
+    if (!priceChart || !subChart) return;
+    if (priceChart._syncH) priceChart.timeScale().unsubscribeVisibleLogicalRangeChange(priceChart._syncH);
+    priceChart._syncH = (range) => {
+      if (!range || !subChart || subChart._sync) return;
+      subChart._sync = true;
+      try { subChart.timeScale().setVisibleLogicalRange(range); } catch (e) {}
+      subChart._sync = false;
+    };
+    priceChart.timeScale().subscribeVisibleLogicalRangeChange(priceChart._syncH);
+
+    subChart._syncH = (range) => {
+      if (!range || priceChart._sync) return;
+      priceChart._sync = true;
+      try { priceChart.timeScale().setVisibleLogicalRange(range); } catch (e) {}
+      priceChart._sync = false;
+    };
+    subChart.timeScale().subscribeVisibleLogicalRangeChange(subChart._syncH);
+  }
+
+  /* chart controls */
   document.querySelectorAll('.tf-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
@@ -963,10 +1157,16 @@
       renderChart();
     });
   });
+  ['ovEMA10','ovEMA20','ovEMA50','ovEMA200','ovATR','ovVol','ovCross'].forEach(id => {
+    document.getElementById(id).addEventListener('change', renderChart);
+  });
+  document.getElementById('subIndicator').addEventListener('change', () => {
+    if (!lastRows || !lastSeries) return;
+    const cutoff = Date.now() - chartYears * 365.25 * 86400000;
+    renderSubChart(cutoff);
+  });
 
-  /* ============================================================
-     SEARCH + MAIN FLOW
-     ============================================================ */
+  /* ============================================================ SEARCH */
   async function searchStock(raw) {
     let q = (raw || '').trim().toUpperCase().replace(/\s+/g, '');
     if (!q) { setStatus('Enter a symbol first.', 'error'); return; }
@@ -987,9 +1187,8 @@
         applyAnalysis(res);
         renderMetrics(sym, res.metrics);
 
-        // stash for the chart
         lastRows = rows;
-        lastEmas = res.emas;
+        lastSeries = res.series;
         chartSymbol = sym.replace(/\.(NS|BO)$/, '');
         renderChart();
 
@@ -997,48 +1196,33 @@
                   ' · ' + rows.length + ' bars · chart updated.', 'ok');
         searchBtn.disabled = false;
         return;
-      } catch (e) {
-        lastErr = e;
-      }
+      } catch (e) { lastErr = e; }
     }
 
     let msg = '❌ Could not load "' + q + '". ';
     if (lastErr) msg += lastErr.message + '. ';
-    if (!CUSTOM_PROXY) {
-      msg += 'Public CORS proxies are rate-limited. Set up the Cloudflare Worker and set CUSTOM_PROXY — see the help box above.';
-    } else {
-      msg += 'Check that your Cloudflare Worker returns {"ok":true} at /?health=1 — see the help box above.';
-    }
+    msg += CUSTOM_PROXY
+      ? 'Check your Cloudflare Worker returns {"ok":true} at /?health=1 — see the help box above.'
+      : 'Public CORS proxies are rate-limited. Set up the Cloudflare Worker and set CUSTOM_PROXY.';
     setStatus(msg, 'error');
     searchBtn.disabled = false;
   }
 
-  /* ============================================================
-     LIVE SYMBOL SEARCH
-     ============================================================ */
+  /* ============================================================ AUTOCOMPLETE */
   const symbolDropdown = document.getElementById('symbolDropdown');
-  let searchTimer = null;
-  let searchAbort = null;
-  let dropdownItems = [];
-  let activeIndex = -1;
-  let justSelected = false;
+  let searchTimer = null, searchAbort = null;
+  let dropdownItems = [], activeIndex = -1, justSelected = false;
 
   function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, c => (
-      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-    ));
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-
   async function fetchSuggestions(q) {
     const yahooUrl = 'https://query1.finance.yahoo.com/v1/finance/search?q=' +
-      encodeURIComponent(q) +
-      '&quotesCount=25&newsCount=0&enableFuzzyQuery=false&quotesQueryId=tss_match_phrase_query';
-
+      encodeURIComponent(q) + '&quotesCount=25&newsCount=0&enableFuzzyQuery=false&quotesQueryId=tss_match_phrase_query';
     const bases = [];
     if (CUSTOM_PROXY) bases.push(CUSTOM_PROXY + '?url=' + encodeURIComponent(yahooUrl));
     bases.push('https://corsproxy.io/?url=' + encodeURIComponent(yahooUrl));
     bases.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(yahooUrl));
-
     let lastErr = null;
     for (const target of bases) {
       try {
@@ -1052,50 +1236,33 @@
           .map(x => ({
             symbol: x.symbol,
             base: x.symbol.replace(/\.(NS|BO)$/, ''),
-            exchange: x.exchange === 'NSI' ? 'NSE'
-                    : (x.exchange === 'BSE' ? 'BSE' : (x.exchDisp || '')),
+            exchange: x.exchange === 'NSI' ? 'NSE' : (x.exchange === 'BSE' ? 'BSE' : (x.exchDisp || '')),
             name: x.longname || x.shortname || x.symbol
-          }))
-          .slice(0, 12);
-      } catch (e) {
-        if (e.name === 'AbortError') throw e;
-        lastErr = e;
-      }
+          })).slice(0, 12);
+      } catch (e) { if (e.name === 'AbortError') throw e; lastErr = e; }
     }
     throw lastErr || new Error('search failed');
   }
-
   function renderDropdown(items) {
-    dropdownItems = items;
-    activeIndex = -1;
-    if (!items.length) {
-      symbolDropdown.innerHTML =
-        '<div class="symbol-item no-results">No NSE/BSE stocks match — try a shorter or different query</div>';
-    } else {
-      symbolDropdown.innerHTML = items.map((x, i) =>
-        '<div class="symbol-item" data-index="' + i + '">' +
-          '<div><div class="sym">' + escapeHtml(x.base) + '</div>' +
-          '<div class="name">' + escapeHtml(x.name) + '</div></div>' +
-          '<span class="exch">' + escapeHtml(x.exchange) + '</span>' +
-        '</div>'
-      ).join('');
-    }
+    dropdownItems = items; activeIndex = -1;
+    if (!items.length) symbolDropdown.innerHTML =
+      '<div class="symbol-item no-results">No NSE/BSE stocks match — try a shorter or different query</div>';
+    else symbolDropdown.innerHTML = items.map((x, i) =>
+      '<div class="symbol-item" data-index="' + i + '">' +
+        '<div><div class="sym">' + escapeHtml(x.base) + '</div>' +
+        '<div class="name">' + escapeHtml(x.name) + '</div></div>' +
+        '<span class="exch">' + escapeHtml(x.exchange) + '</span>' +
+      '</div>').join('');
     symbolDropdown.classList.add('open');
   }
   function closeDropdown() { symbolDropdown.classList.remove('open'); activeIndex = -1; }
-  function selectSymbol(item) {
-    symbolInput.value = item.base;
-    justSelected = true;
-    closeDropdown();
-    searchStock(item.base);
-  }
+  function selectSymbol(item) { symbolInput.value = item.base; justSelected = true; closeDropdown(); searchStock(item.base); }
   function updateActive() {
     symbolDropdown.querySelectorAll('.symbol-item').forEach((el, i) => {
       el.classList.toggle('active', i === activeIndex);
       if (i === activeIndex) el.scrollIntoView({ block: 'nearest' });
     });
   }
-
   symbolDropdown.addEventListener('mousedown', e => {
     const el = e.target.closest('.symbol-item');
     if (!el || el.classList.contains('no-results')) return;
@@ -1111,48 +1278,28 @@
     searchTimer = setTimeout(async () => {
       if (searchAbort) searchAbort.abort();
       searchAbort = new AbortController();
-      try {
-        const items = await fetchSuggestions(q);
-        renderDropdown(items);
-      } catch (e) {
+      try { renderDropdown(await fetchSuggestions(q)); }
+      catch (e) {
         if (e.name !== 'AbortError') {
-          symbolDropdown.innerHTML =
-            '<div class="symbol-item no-results">Search unavailable — type the full symbol and press Analyze</div>';
+          symbolDropdown.innerHTML = '<div class="symbol-item no-results">Search unavailable — type the full symbol and press Analyze</div>';
           symbolDropdown.classList.add('open');
         }
       }
     }, 250);
   });
   symbolInput.addEventListener('focus', () => {
-    if (dropdownItems.length && symbolInput.value.trim().length >= 2) {
-      symbolDropdown.classList.add('open');
-    }
+    if (dropdownItems.length && symbolInput.value.trim().length >= 2) symbolDropdown.classList.add('open');
   });
   symbolInput.addEventListener('blur', () => setTimeout(closeDropdown, 150));
   symbolInput.addEventListener('keydown', e => {
     if (!symbolDropdown.classList.contains('open')) return;
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      activeIndex = Math.min(activeIndex + 1, dropdownItems.length - 1);
-      updateActive();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      activeIndex = Math.max(activeIndex - 1, -1);
-      updateActive();
-    } else if (e.key === 'Enter') {
-      if (activeIndex >= 0 && dropdownItems[activeIndex]) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        selectSymbol(dropdownItems[activeIndex]);
-      }
-    } else if (e.key === 'Escape') {
-      closeDropdown();
-    }
+    if (e.key === 'ArrowDown') { e.preventDefault(); activeIndex = Math.min(activeIndex + 1, dropdownItems.length - 1); updateActive(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); activeIndex = Math.max(activeIndex - 1, -1); updateActive(); }
+    else if (e.key === 'Enter') { if (activeIndex >= 0 && dropdownItems[activeIndex]) { e.preventDefault(); e.stopImmediatePropagation(); selectSymbol(dropdownItems[activeIndex]); } }
+    else if (e.key === 'Escape') closeDropdown();
   });
 
-  /* ============================================================
-     SCORING
-     ============================================================ */
+  /* ============================================================ SCORING */
   function getWeightedScore() {
     let total = 0, earned = 0;
     for (const id of getAllIds()) {
@@ -1169,17 +1316,15 @@
   function getConfluenceBonus() {
     let bonus = 0;
     const c = getCheckedIds();
-    const mc = ['a5', 'a6', 'a7'].filter(id => c.includes(id)).length;
-    if (mc >= 2) bonus += 3;
-    if (mc === 3) bonus += 5;
-    const mac = ['a7', 'a8', 'a9'].filter(id => c.includes(id)).length;
-    if (mac >= 2) bonus += 3;
-    if (mac === 3) bonus += 5;
-    const atrC = ['b1', 'b2', 'b3'].filter(id => c.includes(id)).length;
+    const mc = ['a5','a6','a7'].filter(id => c.includes(id)).length;
+    if (mc >= 2) bonus += 3; if (mc === 3) bonus += 5;
+    const mac = ['a7','a8','a9'].filter(id => c.includes(id)).length;
+    if (mac >= 2) bonus += 3; if (mac === 3) bonus += 5;
+    const atrC = ['b1','b2','b3'].filter(id => c.includes(id)).length;
     if (atrC === 3) bonus += 5; else if (atrC >= 2) bonus += 3;
-    const wein = ['c1', 'c2', 'c3'].filter(id => c.includes(id)).length;
+    const wein = ['c1','c2','c3'].filter(id => c.includes(id)).length;
     if (wein === 3) bonus += 5; else if (wein >= 2) bonus += 3;
-    const trend = ['a1', 'a10', 'a2'].filter(id => c.includes(id)).length;
+    const trend = ['a1','a10','a2'].filter(id => c.includes(id)).length;
     if (trend === 3) bonus += 5; else if (trend >= 2) bonus += 3;
     return Math.min(bonus, 20);
   }
@@ -1199,9 +1344,7 @@
     const atrScore = getATRScore();
     const confluence = getConfluenceBonus();
     const contradictions = getContradictions();
-
-    let finalScore = weighted + confluence - contradictions * 5;
-    finalScore = Math.min(Math.max(finalScore, 0), 100);
+    let finalScore = Math.min(Math.max(weighted + confluence - contradictions * 5, 0), 100);
 
     document.getElementById('totalItems').textContent = total;
     document.getElementById('checkedCount').textContent = checked;
@@ -1256,9 +1399,7 @@
     document.getElementById('contextScore').textContent = calcCat(['c1','c2','c3','d1','d2']) + '%';
   }
 
-  /* ============================================================
-     EVENTS
-     ============================================================ */
+  /* ============================================================ EVENTS */
   getAllIds().forEach(id => checkboxes[id].addEventListener('change', updateAll));
   document.getElementById('atrMultipleSelect').addEventListener('change', updateAll);
 
@@ -1277,15 +1418,13 @@
   });
 
   document.getElementById('clearBtn').addEventListener('click', function () {
-    symbolInput.value = '';
-    symbolInput.focus();
+    symbolInput.value = ''; symbolInput.focus();
   });
 
   searchBtn.addEventListener('click', () => searchStock(symbolInput.value));
   symbolInput.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !symbolDropdown.classList.contains('open')) {
-      e.preventDefault();
-      searchStock(symbolInput.value);
+      e.preventDefault(); searchStock(symbolInput.value);
     }
   });
 
@@ -1297,11 +1436,14 @@
       document.getElementById('tab-' + this.dataset.tab).classList.add('active');
 
       if (this.dataset.tab === 'chart') {
-        // Tab just became visible — chart needs a resize so it knows its real width
         setTimeout(() => {
           if (priceChart) {
             priceChart.applyOptions({ width: chartContainer.clientWidth });
             priceChart.timeScale().fitContent();
+          }
+          if (subChart) {
+            subChart.applyOptions({ width: subChartContainer.clientWidth });
+            subChart.timeScale().fitContent();
           }
         }, 40);
       }
