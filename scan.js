@@ -1,0 +1,245 @@
+(function () {
+  "use strict";
+
+  const app = window.ScorecardApp;
+  if (!app) { console.error("ScorecardApp not ready"); return; }
+
+  const $ = id => document.getElementById(id);
+  const tbody = document.querySelector('#scanTable tbody');
+
+  const FALLBACK = ["RELIANCE","TCS","HDFCBANK","ICICIBANK","INFY","SBIN","BHARTIARTL","ITC","LT",
+    "KOTAKBANK","AXISBANK","HINDUNILVR","BAJFINANCE","ASIANPAINT","MARUTI","TITAN","SUNPHARMA",
+    "WIPRO","TATAMOTORS","TATASTEEL","ADANIENT","POWERGRID","NTPC","ONGC","COALINDIA","HCLTECH",
+    "TECHM","ULTRACEMCO","JSWSTEEL","GRASIM","DRREDDY","CIPLA","DIVISLAB","NESTLEIND","BRITANNIA",
+    "EICHERMOT","HEROMOTOCO","BAJAJ-AUTO","INDUSINDBK","SBILIFE","HDFCLIFE","TATACONSUM","BPCL",
+    "IOC","GAIL","VEDL","HINDALCO","DLF","ZOMATO","PIDILITIND","SIEMENS","ABB","BOSCHLTD","DMART"];
+
+  let symbols = [];
+  let results = [];
+  let scanning = false;
+  let stopRequested = false;
+
+  async function loadSymbols() {
+    try {
+      const res = await fetch("nse500.json", { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const arr = await res.json();
+      if (Array.isArray(arr) && arr.length > 20) {
+        return { list: arr.map(s => String(s).toUpperCase()), source: "nse500.json", warning: false };
+      }
+    } catch (e) { /* fall through */ }
+    return { list: FALLBACK.slice(), source: "fallback list", warning: true };
+  }
+
+  function computeScore(auto) {
+    const items = app.checklistData;
+    const weights = app.weightMap;
+    let totalW = 0, earnedW = 0, checked = 0;
+    for (const it of items) {
+      const w = weights[it.weight] || 7;
+      totalW += w;
+      if (auto[it.id]) { earnedW += w; checked++; }
+    }
+    const basicPercent = items.length ? Math.round((checked / items.length) * 100) : 0;
+    const weighted = totalW ? Math.round((earnedW / totalW) * 100) : 0;
+
+    const ids = items.filter(it => auto[it.id]).map(it => it.id);
+    const has = id => ids.includes(id);
+
+    let bonus = 0;
+    const mc = ["a5","a6","a7"].filter(has).length;
+    if (mc >= 2) bonus += 3;
+    if (mc === 3) bonus += 5;
+    const mac = ["a7","a8","a9"].filter(has).length;
+    if (mac >= 2) bonus += 3;
+    if (mac === 3) bonus += 5;
+    const atrC = ["b1","b2","b3"].filter(has).length;
+    if (atrC === 3) bonus += 5; else if (atrC >= 2) bonus += 3;
+    const wein = ["c1","c2","c3"].filter(has).length;
+    if (wein === 3) bonus += 5; else if (wein >= 2) bonus += 3;
+    const trend = ["a1","a10","a2"].filter(has).length;
+    if (trend === 3) bonus += 5; else if (trend >= 2) bonus += 3;
+    bonus = Math.min(bonus, 20);
+
+    let contradictions = 0;
+    if (has("a5") && !has("a6")) contradictions++;
+    if (has("a7") && !has("a8")) contradictions++;
+    if (has("b1") && has("b2") && !has("b3")) contradictions++;
+
+    const finalScore = Math.min(Math.max(weighted + bonus - contradictions * 5, 0), 100);
+    return { basicPercent, weighted, bonus, contradictions, finalScore };
+  }
+
+  function setProgress(done, total, text) {
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    const fill = $("scanProgressFill");
+    if (fill) fill.style.width = pct + "%";
+    const st = $("scanStatus");
+    if (st) st.textContent = text || "";
+  }
+
+  function renderTable() {
+    if (!tbody) return;
+    const th = parseFloat($("scanThreshold").value);
+    const min = isNaN(th) ? 0 : th;
+    const list = results
+      .filter(r => !r.error && r.finalScore >= min)
+      .sort((a, b) => b.finalScore - a.finalScore);
+
+    tbody.innerHTML = list.map(r => {
+      const cls = r.finalScore >= 80 ? "good" : (r.finalScore >= 60 ? "mid" : "bad");
+      return `<tr data-sym="${r.symbol}">
+        <td class="sym">${r.symbol}</td>
+        <td>₹${r.price != null ? r.price.toFixed(2) : "—"}</td>
+        <td>${r.basicPercent}%</td>
+        <td>${r.weighted}%</td>
+        <td><span class="badge ${cls}">${r.finalScore}%</span></td>
+        <td>${r.ttCount}/8</td>
+        <td>${r.baseStatus}</td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="7" style="text-align:center;color:#8a5b00;padding:18px;">No stocks match the current threshold (or scan hasn't started).</td></tr>`;
+
+    tbody.querySelectorAll("tr[data-sym]").forEach(tr => {
+      tr.addEventListener("click", () => {
+        const sym = tr.dataset.sym;
+        const basicBtn = document.querySelector('.tab-btn[data-tab="basic"]');
+        if (basicBtn) basicBtn.click();
+        const input = $("symbolInput");
+        if (input) input.value = sym;
+        app.searchStock(sym);
+      });
+    });
+  }
+
+  function saveResults() {
+    try {
+      localStorage.setItem("nse500_scan_v1", JSON.stringify({ ts: Date.now(), results }));
+    } catch (e) { /* quota */ }
+  }
+
+  function loadSaved() {
+    try {
+      const raw = localStorage.getItem("nse500_scan_v1");
+      if (!raw) return;
+      const obj = JSON.parse(raw);
+      if (obj && Array.isArray(obj.results)) {
+        results = obj.results;
+        renderTable();
+        const st = $("scanStatus");
+        if (st) st.textContent = "Loaded saved scan from " + new Date(obj.ts).toLocaleString();
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function exportCSV() {
+    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Trend Template","Base"]];
+    results
+      .filter(r => !r.error)
+      .sort((a, b) => b.finalScore - a.finalScore)
+      .forEach(r => rows.push([
+        r.symbol,
+        r.price != null ? r.price.toFixed(2) : "",
+        r.basicPercent, r.weighted, r.finalScore, r.ttCount + "/8", r.baseStatus
+      ]));
+    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `nse500_scan_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  async function runScan() {
+    if (scanning) return;
+    const startBtn = $("scanStartBtn");
+    const stopBtn = $("scanStopBtn");
+    scanning = true;
+    stopRequested = false;
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+    results = [];
+    tbody.innerHTML = "";
+    setProgress(0, 0, "Loading symbol list...");
+
+    if (!symbols.length) {
+      const loaded = await loadSymbols();
+      symbols = loaded.list;
+      if (loaded.warning) {
+        console.warn("nse500.json not found — using fallback list of " + symbols.length);
+      }
+    }
+
+    const total = symbols.length;
+    setProgress(0, total, `Scanning ${total} symbols...`);
+
+    const bench = await app.getBenchmarkCloses();
+    let done = 0, ok = 0, fail = 0, index = 0;
+    const concurrency = 3;
+
+    async function worker() {
+      while (!stopRequested) {
+        const i = index++;
+        if (i >= symbols.length) break;
+        const sym = symbols[i];
+        const ysym = sym.includes(".") ? sym : sym + ".NS";
+        try {
+          const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 15000));
+          const data = await Promise.race([app.loadDaily(ysym), timeout]);
+          const analysis = app.analyze(data.rows);
+          const baseInfo = app.detectBase(data.rows, bench);
+          const sc = computeScore(analysis.auto);
+          results.push({
+            symbol: sym,
+            price: analysis.metrics.price,
+            ...sc,
+            ttCount: baseInfo.ttDetails ? baseInfo.ttDetails.count : 0,
+            baseStatus: baseInfo.active ? "Base" : (baseInfo.lastBreakout ? (baseInfo.lastBreakout.vol ? "Breakout" : "Weak BO") : "—"),
+            ts: Date.now()
+          });
+          ok++;
+        } catch (e) {
+          fail++;
+          results.push({ symbol: sym, error: e.message, ts: Date.now() });
+        }
+        done++;
+        if (done % 5 === 0 || done === total) {
+          setProgress(done, total, `Scanned ${done}/${total} — loaded ${ok}, failed ${fail}`);
+          renderTable();
+        }
+        await new Promise(r => setTimeout(r, 200));
+      }
+    }
+
+    const workers = Array.from({ length: concurrency }, () => worker());
+    await Promise.all(workers);
+
+    scanning = false;
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    setProgress(done, total, stopRequested ? `Stopped at ${done}/${total}` : `Scan complete: ${ok} loaded, ${fail} failed`);
+    renderTable();
+    saveResults();
+  }
+
+  function init() {
+    const startBtn = $("scanStartBtn");
+    const stopBtn = $("scanStopBtn");
+    const exportBtn = $("scanExportBtn");
+    const threshold = $("scanThreshold");
+
+    if (!startBtn) return;
+    startBtn.addEventListener("click", runScan);
+    stopBtn.addEventListener("click", () => { stopRequested = true; });
+    exportBtn.addEventListener("click", exportCSV);
+    threshold.addEventListener("input", renderTable);
+
+    loadSaved();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();

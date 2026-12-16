@@ -170,6 +170,7 @@
   }
   .tf-btn:hover { background: #f0f6fe; border-color: #8da1c0; }
   .tf-btn.active { background: #1a6ed8; border-color: #1a6ed8; color: white; }
+  .tf-btn:disabled { opacity: .55; cursor: not-allowed; }
   .chart-symbol {
     margin-left: auto; font-weight: 700; color: #0b1a33; font-size: 1rem;
     background: #eef3fc; padding: 5px 14px; border-radius: 20px;
@@ -222,6 +223,25 @@
   .vcp-info .vcp-status { font-size: 0.9rem; font-weight: 700; margin-bottom: 8px; }
   .vcp-info .kv { font-size: 0.82rem; line-height: 1.7; color: #1d2b44; }
   .vcp-info .kv b { color: #102a4b; }
+
+  /* NSE 500 scanner */
+  .scan-controls { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .scan-controls label { font-size:.85rem; font-weight:600; color:#1f3f6b; }
+  .scan-controls input[type="number"] { width:70px; padding:6px 8px; border:1px solid #bcc9dd; border-radius:8px; font-family:inherit; font-size:.85rem; }
+  .scan-progress { height:10px; background:#e6ecf5; border-radius:10px; overflow:hidden; margin-bottom:14px; }
+  #scanProgressFill { height:100%; width:0%; background:linear-gradient(90deg,#1a6ed8,#00c853); transition:width .2s; }
+  #scanTableWrap { max-height:520px; overflow:auto; border:1px solid #e6ecf5; border-radius:14px; }
+  #scanTable { width:100%; border-collapse:collapse; font-size:.85rem; }
+  #scanTable thead th { position:sticky; top:0; background:#eef3fc; color:#102a4b; text-align:left; padding:8px 10px; font-weight:700; border-bottom:1px solid #dce5f2; z-index:2; }
+  #scanTable tbody td { padding:7px 10px; border-bottom:1px solid #f0f4fa; color:#1d2b44; }
+  #scanTable tbody tr { cursor:pointer; }
+  #scanTable tbody tr:hover { background:#f0f6fe; }
+  #scanTable .sym { font-weight:700; color:#0b1a33; }
+  #scanTable .badge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:.7rem; font-weight:700; }
+  #scanTable .badge.good { background:#d3ebd3; color:#0c481c; }
+  #scanTable .badge.mid { background:#fff3cd; color:#856404; }
+  #scanTable .badge.bad { background:#fbe2e2; color:#9e2c2c; }
+  .scan-note { font-size:.78rem; color:#5a6f8c; margin-top:10px; }
 </style>
 </head>
 <body>
@@ -235,7 +255,7 @@
   </div>
   <div class="subhead">
     <i class="fas fa-arrow-right" style="color:#1e6ac7;margin-right:8px;"></i>
-    Search any NSE/BSE stock → indicators computed from Yahoo Finance and mapped to the checklist · chart with indicators &amp; Minervini base detection
+    Search any NSE/BSE stock → indicators computed from Yahoo Finance and mapped to the checklist · chart with indicators &amp; Minervini base detection · NSE 500 bulk scanner
   </div>
 
   <div class="search-card">
@@ -265,6 +285,7 @@
     <button class="tab-btn active" data-tab="basic">📋 Basic Checklist</button>
     <button class="tab-btn" data-tab="advanced">📊 Advanced Analytics</button>
     <button class="tab-btn" data-tab="chart">📈 Price Chart</button>
+    <button class="tab-btn" data-tab="scan">🔍 NSE 500 Scan</button>
   </div>
 
   <div id="tab-basic" class="tab-content active">
@@ -453,6 +474,32 @@
       <h4><i class="fas fa-layer-group" style="color:#1a6ed8;"></i> Minervini Trend Template + Base / Pivot / Breakout</h4>
       <div id="vcpContent"></div>
     </div>
+  </div>
+
+  <div id="tab-scan" class="tab-content">
+    <h3 style="margin-bottom:16px;color:#102a4b;"><i class="fas fa-magnifying-glass-chart" style="color:#1a6ed8;"></i> NSE 500 Scanner</h3>
+    <div class="scan-controls">
+      <label>Min Final Score: <input type="number" id="scanThreshold" value="80" min="0" max="100"></label>
+      <button id="scanStartBtn" class="tf-btn active"><i class="fas fa-play"></i> Start Scan</button>
+      <button id="scanStopBtn" class="tf-btn" disabled><i class="fas fa-stop"></i> Stop</button>
+      <button id="scanExportBtn" class="tf-btn"><i class="fas fa-download"></i> Export CSV</button>
+      <span id="scanStatus" style="font-size:.85rem;color:#5a6f8c;"></span>
+    </div>
+    <div class="scan-progress"><div id="scanProgressFill"></div></div>
+    <div id="scanTableWrap">
+      <table id="scanTable">
+        <thead>
+          <tr>
+            <th>Symbol</th><th>Price</th><th>Basic %</th><th>Weighted %</th><th>Final %</th><th>Trend T.</th><th>Base</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="scan-note">
+      Uses <code>nse500.json</code> in the repo root. Click any row to load it into the checklist and chart.
+      A full scan takes several minutes because Yahoo data is fetched via your Cloudflare Worker.
+    </p>
   </div>
 
   <div class="footnote">
@@ -1146,8 +1193,9 @@
   }
 
   document.querySelectorAll('.tf-btn').forEach(btn => {
+    if (!btn.dataset.years) return;
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tf-btn[data-years]').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       chartYears = parseInt(btn.dataset.years, 10);
       renderChart();
@@ -1751,8 +1799,20 @@
     });
   });
 
+  /* Expose API for scan.js */
+  window.ScorecardApp = {
+    loadDaily,
+    analyze,
+    detectBase,
+    getBenchmarkCloses,
+    searchStock,
+    checklistData,
+    weightMap
+  };
+
   updateAll();
 })();
 </script>
+<script src="scan.js"></script>
 </body>
 </html>
