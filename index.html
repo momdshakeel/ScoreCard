@@ -92,7 +92,6 @@
   .item-desc { flex: 1; }
   .weight-badge { background: #eef3fc; color: #1f509e; font-size: 0.65rem; font-weight: 600; padding: 0.15rem 0.6rem; border-radius: 20px; margin-left: 6px; white-space: nowrap; }
   .auto-badge { background: #d6f5df; color: #0c6b2c; font-size: .6rem; font-weight: 700; padding: .12rem .5rem; border-radius: 20px; margin-left: 6px; }
-  .manual-badge { background: #ffeccc; color: #8a5b00; font-size: .6rem; font-weight: 700; padding: .12rem .5rem; border-radius: 20px; margin-left: 6px; }
   .atr-box { background: #f6faff; border-radius: 14px; padding: 0.5rem 0.8rem; margin: 0.2rem 0.6rem 0.6rem 0.6rem; border-left: 3px solid #3a86e0; }
   .atr-badge { display: inline-block; background: #dce6f5; padding: 0.1rem 0.6rem; border-radius: 20px; font-size: 0.7rem; font-weight: 500; color: #1f3e6b; }
   .score-panel {
@@ -157,11 +156,7 @@
   .help-box ol { margin: 8px 0 0 18px; line-height: 1.7; }
   .help-box code { background: rgba(0,0,0,.25); padding: 1px 6px; border-radius: 4px; font-size: .78rem; }
 
-  /* CHART */
-  .chart-controls {
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-    margin-bottom: 10px; padding: 0 4px;
-  }
+  .chart-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; padding: 0 4px; }
   .chart-controls .tf-label { font-weight: 600; color: #102a4b; font-size: .9rem; margin-right: 4px; }
   .tf-btn {
     padding: 6px 16px; border-radius: 20px; border: 1px solid #bcc9dd;
@@ -171,49 +166,23 @@
   .tf-btn:hover { background: #f0f6fe; border-color: #8da1c0; }
   .tf-btn.active { background: #1a6ed8; border-color: #1a6ed8; color: white; }
   .tf-btn:disabled { opacity: .55; cursor: not-allowed; }
-  .chart-symbol {
-    margin-left: auto; font-weight: 700; color: #0b1a33; font-size: 1rem;
-    background: #eef3fc; padding: 5px 14px; border-radius: 20px;
-  }
-  .ov-toggle {
-    display: inline-flex; align-items: center; gap: 5px;
-    font-size: 0.82rem; color: #1f3f6b; cursor: pointer;
-    padding: 4px 11px; border-radius: 16px; background: #f0f6fe;
-    user-select: none; transition: background .1s;
-    border: 1px solid transparent;
-  }
+  .chart-symbol { margin-left: auto; font-weight: 700; color: #0b1a33; font-size: 1rem; background: #eef3fc; padding: 5px 14px; border-radius: 20px; }
+  .ov-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem; color: #1f3f6b; cursor: pointer; padding: 4px 11px; border-radius: 16px; background: #f0f6fe; user-select: none; transition: background .1s; border: 1px solid transparent; }
   .ov-toggle:hover { background: #e2ebf6; }
   .ov-toggle input { cursor: pointer; accent-color: #1a6ed8; margin: 0; }
   .ov-toggle .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
-  .sub-select {
-    padding: 6px 14px; border-radius: 10px; border: 1px solid #bcc9dd;
-    font-size: 0.85rem; font-family: inherit; color: #1f3f6b;
-    background: white; cursor: pointer; font-weight: 600;
-  }
-  .chart-wrap {
-    background: #ffffff; border-radius: 18px; border: 1px solid #e6ecf5;
-    padding: 12px; position: relative;
-  }
+  .sub-select { padding: 6px 14px; border-radius: 10px; border: 1px solid #bcc9dd; font-size: 0.85rem; font-family: inherit; color: #1f3f6b; background: white; cursor: pointer; font-weight: 600; }
+  .chart-wrap { background: #ffffff; border-radius: 18px; border: 1px solid #e6ecf5; padding: 12px; position: relative; }
   #chartContainer { width: 100%; height: 480px; display: none; }
-  #chartEmpty {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    height: 480px; gap: 14px; color: #8aa0bd; font-size: .95rem;
-  }
+  #chartEmpty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 480px; gap: 14px; color: #8aa0bd; font-size: .95rem; }
   #chartEmpty i { color: #bcc9dd; }
   #subChartWrap { display: none; margin-top: 12px; }
   #subChartContainer { width: 100%; height: 170px; }
-  #subChartLabel {
-    font-size: 0.78rem; color: #5a6f8c; font-weight: 700;
-    padding: 2px 8px 8px 8px; text-transform: uppercase; letter-spacing: 0.4px;
-  }
-  .chart-legend {
-    display: flex; gap: 14px; margin-top: 12px; padding: 0 4px;
-    font-size: .8rem; color: #4a6085; flex-wrap: wrap;
-  }
+  #subChartLabel { font-size: 0.78rem; color: #5a6f8c; font-weight: 700; padding: 2px 8px 8px 8px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .chart-legend { display: flex; gap: 14px; margin-top: 12px; padding: 0 4px; font-size: .8rem; color: #4a6085; flex-wrap: wrap; }
   .chart-legend .lg { display: inline-flex; align-items: center; gap: 5px; }
   .chart-legend .sw { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 
-  /* VCP info panel */
   .vcp-info { margin-top: 16px; background: #f8faff; border-radius: 14px; padding: 1rem 1.4rem; border: 1px solid #e6ecf5; }
   .vcp-info h4 { font-size: 0.9rem; color: #102a4b; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
   .vcp-info .tt-row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #eef2f8; font-size: 0.82rem; color: #1d2b44; }
@@ -223,8 +192,11 @@
   .vcp-info .vcp-status { font-size: 0.9rem; font-weight: 700; margin-bottom: 8px; }
   .vcp-info .kv { font-size: 0.82rem; line-height: 1.7; color: #1d2b44; }
   .vcp-info .kv b { color: #102a4b; }
+  .inst-badge { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:20px; font-size:0.72rem; font-weight:700; }
+  .inst-badge.pass { background:#d3ebd3; color:#0c481c; }
+  .inst-badge.fail { background:#fbe2e2; color:#9e2c2c; }
+  .inst-badge.na { background:#eef3fc; color:#5a6f8c; }
 
-  /* NSE 500 scanner */
   .scan-controls { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
   .scan-controls label { font-size:.85rem; font-weight:600; color:#1f3f6b; }
   .scan-controls input[type="number"] { width:70px; padding:6px 8px; border:1px solid #bcc9dd; border-radius:8px; font-family:inherit; font-size:.85rem; }
@@ -255,7 +227,7 @@
   </div>
   <div class="subhead">
     <i class="fas fa-arrow-right" style="color:#1e6ac7;margin-right:8px;"></i>
-    Search any NSE/BSE stock → indicators computed from Yahoo Finance and mapped to the checklist · chart with indicators &amp; Minervini base detection · NSE 500 bulk scanner
+    Search any NSE/BSE stock → indicators computed from Yahoo Finance and mapped to the checklist · chart with indicators, Minervini base detection &amp; institutional filters · NSE Total Market scanner
   </div>
 
   <div class="search-card">
@@ -285,7 +257,7 @@
     <button class="tab-btn active" data-tab="basic">📋 Basic Checklist</button>
     <button class="tab-btn" data-tab="advanced">📊 Advanced Analytics</button>
     <button class="tab-btn" data-tab="chart">📈 Price Chart</button>
-    <button class="tab-btn" data-tab="scan">🔍 NSE 500 Scan</button>
+    <button class="tab-btn" data-tab="scan">🔍 NSE Total Market Scan</button>
   </div>
 
   <div id="tab-basic" class="tab-content active">
@@ -306,10 +278,6 @@
         <div class="checklist-section" style="margin-top:20px;">
           <div class="section-title"><i class="fas fa-layer-group"></i> C. Weinstein Stage Analyzer</div>
           <div id="groupC"></div>
-        </div>
-        <div class="checklist-section" style="margin-top:20px;">
-          <div class="section-title"><i class="fas fa-database"></i> D. Stock Fundamentals <span class="manual-badge">manual</span></div>
-          <div id="groupD"></div>
         </div>
       </div>
       <div>
@@ -358,7 +326,7 @@
           <div class="detail-row"><span class="detail-label">Trend (uptrend + 200 EMA)</span><span class="detail-value" id="trendScore">0%</span></div>
           <div class="detail-row"><span class="detail-label">Momentum (RSI + MACD)</span><span class="detail-value" id="momentumScore">0%</span></div>
           <div class="detail-row"><span class="detail-label">ATR &amp; Risk Management</span><span class="detail-value" id="atrWeightedScore">0%</span></div>
-          <div class="detail-row"><span class="detail-label">Weinstein &amp; Fundamentals</span><span class="detail-value" id="contextScore">0%</span></div>
+          <div class="detail-row"><span class="detail-label">Weinstein Stage</span><span class="detail-value" id="contextScore">0%</span></div>
         </div>
       </div>
       <div class="analytics-card">
@@ -477,7 +445,7 @@
   </div>
 
   <div id="tab-scan" class="tab-content">
-    <h3 style="margin-bottom:16px;color:#102a4b;"><i class="fas fa-magnifying-glass-chart" style="color:#1a6ed8;"></i> NSE 500 Scanner</h3>
+    <h3 style="margin-bottom:16px;color:#102a4b;"><i class="fas fa-magnifying-glass-chart" style="color:#1a6ed8;"></i> NSE Total Market Scanner (~750 stocks)</h3>
     <div class="scan-controls">
       <label>Min Final Score: <input type="number" id="scanThreshold" value="80" min="0" max="100"></label>
       <button id="scanStartBtn" class="tf-btn active"><i class="fas fa-play"></i> Start Scan</button>
@@ -490,15 +458,15 @@
       <table id="scanTable">
         <thead>
           <tr>
-            <th>Symbol</th><th>Price</th><th>Basic %</th><th>Weighted %</th><th>Final %</th><th>Trend T.</th><th>Base</th>
+            <th>Symbol</th><th>Price</th><th>Basic %</th><th>Weighted %</th><th>Final %</th><th>Trend T.</th><th>Base</th><th>Inst</th>
           </tr>
         </thead>
         <tbody></tbody>
       </table>
     </div>
     <p class="scan-note">
-      Uses <code>nse500.json</code> in the repo root. Click any row to load it into the checklist and chart.
-      A full scan takes several minutes because Yahoo data is fetched via your Cloudflare Worker.
+      Uses <code>nse_total.json</code> if present (run <code>fetch_nse_total.py</code> to generate), otherwise falls back to <code>nse500.json</code>.
+      Click any row to load it into the checklist and chart.
     </p>
   </div>
 
@@ -526,7 +494,7 @@
   );
   const YAHOO_HOSTS = ['query2.finance.yahoo.com', 'query1.finance.yahoo.com'];
 
-  /* ============================================================ CHECKLIST */
+  /* ============================================================ CHECKLIST (A/B/C only — no manual D) */
   const checklistData = [
     { group: 'A', id: 'a1',  label: 'Stock must be in an uptrend', weight: 'high' },
     { group: 'A', id: 'a2',  label: 'Price above 10, 20, 50 and 200 EMA', weight: 'high' },
@@ -543,9 +511,7 @@
     { group: 'B', id: 'b3',  label: 'Stock is not excessively extended', weight: 'high' },
     { group: 'C', id: 'c1',  label: 'Stock must be in Stage 2', weight: 'high' },
     { group: 'C', id: 'c2',  label: 'Stage 2 should be early, not too old', weight: 'medium' },
-    { group: 'C', id: 'c3',  label: 'Stage 2 should not be overly extended', weight: 'medium' },
-    { group: 'D', id: 'd1',  label: 'Stock fundamentals are strong', weight: 'high' },
-    { group: 'D', id: 'd2',  label: 'Avoid stocks with weak fundamentals', weight: 'high' }
+    { group: 'C', id: 'c3',  label: 'Stage 2 should not be overly extended', weight: 'medium' }
   ];
   const weightMap      = { high: 10, medium: 7, low: 4 };
   const weightLabelMap = { high: '🔴 High', medium: '🟡 Medium', low: '🟢 Low' };
@@ -553,12 +519,12 @@
   const groups = {
     A: document.getElementById('groupA'),
     B: document.getElementById('groupB'),
-    C: document.getElementById('groupC'),
-    D: document.getElementById('groupD')
+    C: document.getElementById('groupC')
   };
   const checkboxes = {};
 
   for (const [groupKey, container] of Object.entries(groups)) {
+    if (!container) continue;
     checklistData.filter(i => i.group === groupKey).forEach(item => {
       const div = document.createElement('div');
       div.className = 'checklist-item';
@@ -576,19 +542,12 @@
       badge.className = 'weight-badge';
       badge.textContent = weightLabelMap[item.weight] || 'Medium';
       span.appendChild(badge);
-      if (groupKey === 'D') {
-        const mb = document.createElement('span');
-        mb.className = 'manual-badge';
-        mb.textContent = 'manual';
-        span.appendChild(mb);
-      } else {
-        const ab = document.createElement('span');
-        ab.className = 'auto-badge';
-        ab.textContent = 'auto';
-        ab.style.display = 'none';
-        ab.id = 'auto-' + item.id;
-        span.appendChild(ab);
-      }
+      const ab = document.createElement('span');
+      ab.className = 'auto-badge';
+      ab.textContent = 'auto';
+      ab.style.display = 'none';
+      ab.id = 'auto-' + item.id;
+      span.appendChild(ab);
       label.appendChild(cb);
       label.appendChild(span);
       div.appendChild(label);
@@ -742,6 +701,90 @@
     return '10+';
   }
 
+  /* ============================================================ INSTITUTIONAL HELPERS */
+  function computeADL(rows) {
+    const out = new Array(rows.length).fill(0);
+    let acc = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const hl = r.h - r.l;
+      const clv = hl > 0 ? ((r.c - r.l) - (r.h - r.c)) / hl : 0;
+      acc += clv * (r.v || 0);
+      out[i] = acc;
+    }
+    return out;
+  }
+
+  function computeADLNewHigh6m(rows) {
+    const adl = computeADL(rows);
+    const last = adl.length - 1;
+    if (last < 0) return { ok: false, last: 0, max6m: 0 };
+    let max = -Infinity;
+    for (let i = Math.max(0, last - 125); i <= last; i++) {
+      if (adl[i] > max) max = adl[i];
+    }
+    return { ok: adl[last] >= max, last: adl[last], max6m: max };
+  }
+
+  function computeRSLineNewHigh(closes, benchCloses, lookback) {
+    lookback = lookback || 252;
+    if (!benchCloses || benchCloses.length < lookback + 1) {
+      return { available: false, ok: false, ratio: null, max52: null };
+    }
+    const n = Math.min(closes.length, benchCloses.length);
+    const ratios = [];
+    for (let i = 0; i < n; i++) {
+      if (closes[i] && benchCloses[i]) ratios.push(closes[i] / benchCloses[i]);
+      else ratios.push(null);
+    }
+    const last = n - 1;
+    if (ratios[last] == null) return { available: false, ok: false, ratio: null, max52: null };
+    let maxR = -Infinity;
+    for (let i = Math.max(0, last - lookback + 1); i <= last; i++) {
+      if (ratios[i] != null && ratios[i] > maxR) maxR = ratios[i];
+    }
+    return { available: true, ok: ratios[last] >= maxR * 0.999, ratio: ratios[last], max52: maxR };
+  }
+
+  function computeLiquidity(rows, period, minTurnover) {
+    period = period || 20;
+    minTurnover = minTurnover || 5e7;
+    const start = Math.max(0, rows.length - period);
+    let sum = 0, count = 0;
+    for (let i = start; i < rows.length; i++) {
+      sum += rows[i].c * (rows[i].v || 0);
+      count++;
+    }
+    const avg = count ? sum / count : 0;
+    return { avgTurnover20: avg, ok: avg >= minTurnover };
+  }
+
+  function computeMarketRegime(benchRows) {
+    if (!benchRows || benchRows.length < 60) {
+      return { available: false, ok: false, distDays: null, above: null, rising: null };
+    }
+    const closes = benchRows.map(r => r.c);
+    const vols = benchRows.map(r => r.v || 0);
+    const sma50 = sma(closes, 50);
+    const last = closes.length - 1;
+    const ma = sma50[last];
+    const rising = sma50[last - 5] != null && ma > sma50[last - 5];
+    const above = ma != null && closes[last] > ma;
+    let dist = 0;
+    for (let i = Math.max(1, last - 24); i <= last; i++) {
+      const chg = (closes[i] - closes[i - 1]) / closes[i - 1];
+      if (chg < -0.002 && vols[i] > vols[i - 1]) dist++;
+    }
+    return {
+      available: true,
+      ok: above && rising && dist < 4,
+      above, rising,
+      distDays: dist,
+      sma50: ma,
+      close: closes[last]
+    };
+  }
+
   /* ============================================================ ANALYZE */
   function analyze(rows) {
     const closes = rows.map(r => r.c);
@@ -798,9 +841,7 @@
       b3: atrMultiple != null && atrMultiple <= 7 && distPct <= 0.30 && close >= 0.70 * high52,
       c1: !!w && w.stage2,
       c2: !!w && w.stage2 && w.weeks <= 52,
-      c3: !!w && w.dist <= 0.30,
-      d1: false,
-      d2: false
+      c3: !!w && w.dist <= 0.30
     };
 
     return {
@@ -1211,7 +1252,7 @@
     renderSubChart(cutoff);
   });
 
-  /* ============================================================ VCP / MINERVINI BASE DETECTION */
+  /* ============================================================ VCP / MINERVINI BASE DETECTION + INSTITUTIONAL FILTERS */
   function computeRS(arr, i, n3, n6, n9, n12) {
     if (i < n12) return null;
     const c = arr[i], c3 = arr[i - n3], c6 = arr[i - n6], c9 = arr[i - n9], c12 = arr[i - n12];
@@ -1219,7 +1260,7 @@
     return 100 * (0.4 * (c/c3 - 1) + 0.2 * (c/c6 - 1) + 0.2 * (c/c9 - 1) + 0.2 * (c/c12 - 1));
   }
 
-  function detectBase(rows, benchmarkCloses) {
+  function detectBase(rows, benchmarkCloses, benchmarkRows) {
     const n = rows.length;
     if (n < 280) return { insufficient: true, message: 'Need at least 280 daily bars for base detection.' };
 
@@ -1265,6 +1306,7 @@
     }
 
     let bActive = false, bPivot = null, bLow = null, bStart = null, lastBreakout = null;
+    let baseStarts = 0;
     const minBase = 25, baseLook = 120, maxDepth = 35, bufferPct = 0.1;
     const maxBelowPvt = 15, volMult = 1.4, buyZonePct = 5;
 
@@ -1286,6 +1328,7 @@
         close >= pivotPx * (1 - maxBelowPvt / 100) && sma200[i] != null && close > sma200[i];
       if (!bActive && startCond) {
         bActive = true; bStart = i - barsSince; bPivot = pivotPx; bLow = baseLowPx;
+        baseStarts++;
       }
       if (bActive) {
         if (low < bLow) bLow = low;
@@ -1328,6 +1371,32 @@
     ttDetails.count = [ttDetails.c1, ttDetails.c2, ttDetails.c3, ttDetails.c4,
                        ttDetails.c5, ttDetails.c6, ttDetails.c7, ttDetails.c8].filter(Boolean).length;
 
+    /* ---------- Institutional / Stage-2 filters ---------- */
+    const adlNH = computeADLNewHigh6m(rows);
+    const liq = computeLiquidity(rows, 20, 5e7);
+    const rsLineNH = computeRSLineNewHigh(closes, benchmarkCloses, 252);
+    const mkt = computeMarketRegime(benchmarkRows);
+
+    const baseStageOK = baseStarts > 0 && baseStarts <= 2;
+
+    const institutional = {
+      rsLineNewHigh: rsLineNH,
+      adlNewHigh6m: adlNH,
+      liquidity: liq,
+      marketRegime: mkt,
+      baseStage: { count: baseStarts, ok: baseStageOK }
+    };
+
+    const instChecks = [
+      { key: 'rs', ok: rsLineNH.available && rsLineNH.ok, available: rsLineNH.available },
+      { key: 'base', ok: baseStageOK, available: baseStarts > 0 },
+      { key: 'adl', ok: adlNH.ok, available: true },
+      { key: 'liq', ok: liq.ok, available: true },
+      { key: 'mkt', ok: mkt.available && mkt.ok, available: mkt.available }
+    ];
+    const instPass = instChecks.filter(c => c.available && c.ok).length;
+    const instAvailable = instChecks.filter(c => c.available).length;
+
     return {
       active: bActive,
       current,
@@ -1335,23 +1404,31 @@
       ttOK: ttOK_bar[lastIdx],
       ttDetails,
       rsDiff: rsDiffArr[lastIdx],
-      rsAvailable: benchOK && rsDiffArr[lastIdx] != null
+      rsAvailable: benchOK && rsDiffArr[lastIdx] != null,
+      institutional,
+      instPass,
+      instAvailable,
+      baseStarts
     };
   }
 
-  let benchmarkCache = null;
-  let benchmarkCacheTime = 0;
-  async function getBenchmarkCloses() {
+  let benchmarkRowsCache = null;
+  let benchmarkRowsCacheTime = 0;
+  async function getBenchmarkRows() {
     const now = Date.now();
-    if (benchmarkCache && (now - benchmarkCacheTime) < 5 * 60 * 1000) return benchmarkCache;
+    if (benchmarkRowsCache && (now - benchmarkRowsCacheTime) < 5 * 60 * 1000) return benchmarkRowsCache;
     try {
       const benchRes = await loadDaily('^NSEI');
-      benchmarkCache = benchRes.rows.map(r => r.c);
-      benchmarkCacheTime = now;
-      return benchmarkCache;
+      benchmarkRowsCache = benchRes.rows;
+      benchmarkRowsCacheTime = now;
+      return benchmarkRowsCache;
     } catch (e) {
       return null;
     }
+  }
+  async function getBenchmarkCloses() {
+    const rows = await getBenchmarkRows();
+    return rows ? rows.map(r => r.c) : null;
   }
 
   let vcpSeries = [];
@@ -1430,6 +1507,14 @@
     return markers;
   }
 
+  function instBadge(label, ok, available, extra) {
+    let cls = 'na', txt = '—';
+    if (available === false) { cls = 'na'; txt = label + ': n/a'; }
+    else if (ok) { cls = 'pass'; txt = label + ': ✓' + (extra ? ' ' + extra : ''); }
+    else { cls = 'fail'; txt = label + ': ✗' + (extra ? ' ' + extra : ''); }
+    return `<span class="inst-badge ${cls}">${txt}</span>`;
+  }
+
   function renderVCPInfo(baseInfo) {
     const el = document.getElementById('vcpInfo');
     const content = document.getElementById('vcpContent');
@@ -1495,6 +1580,22 @@
       </div>`;
     }
 
+    const inst = baseInfo.institutional;
+    const instHTML = `
+      <div style="margin-top:14px; padding-top:12px; border-top:1px solid #eef2f8;">
+        <div style="font-size:0.72rem; text-transform:uppercase; color:#5a6f8c; font-weight:700; margin-bottom:8px;">Institutional / Stage-2 Filters</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          ${instBadge('RS Line 52W High', inst.rsLineNewHigh.ok, inst.rsLineNewHigh.available, inst.rsLineNewHigh.ratio ? inst.rsLineNewHigh.ratio.toFixed(3) : '')}
+          ${instBadge('Base Stage 1/2', inst.baseStage.ok, inst.baseStage.count > 0, '#' + inst.baseStage.count)}
+          ${instBadge('ADL 6M High', inst.adlNewHigh6m.ok, true, '')}
+          ${instBadge('Liquidity ₹5Cr+', inst.liquidity.ok, true, '₹' + (inst.liquidity.avgTurnover20 / 1e7).toFixed(1) + 'Cr')}
+          ${instBadge('Market Regime', inst.marketRegime.ok, inst.marketRegime.available, inst.marketRegime.distDays != null ? 'DD:' + inst.marketRegime.distDays : '')}
+        </div>
+        <div style="margin-top:6px; font-size:0.78rem; color:#4a6085;">
+          Institutional filters passed: <b>${baseInfo.instPass} / ${baseInfo.instAvailable}</b>
+        </div>
+      </div>`;
+
     const countNote = baseInfo.rsAvailable ? '' : ' <span style="color:#8a5b00;font-weight:400;">(RS skipped)</span>';
     content.innerHTML = `
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 24px;">
@@ -1508,7 +1609,8 @@
           <div class="vcp-status" style="color:${statusColor};">${statusText}</div>
           ${baseDetails}
         </div>
-      </div>`;
+      </div>
+      ${instHTML}`;
   }
 
   /* ============================================================ SEARCH */
@@ -1536,13 +1638,14 @@
         lastSeries = res.series;
         chartSymbol = sym.replace(/\.(NS|BO)$/, '');
 
-        const benchmarkCloses = await getBenchmarkCloses();
-        lastBaseInfo = detectBase(rows, benchmarkCloses);
+        const benchmarkRows = await getBenchmarkRows();
+        const benchmarkCloses = benchmarkRows ? benchmarkRows.map(r => r.c) : null;
+        lastBaseInfo = detectBase(rows, benchmarkCloses, benchmarkRows);
         renderChart();
         renderVCPInfo(lastBaseInfo);
 
         setStatus('✅ Loaded ' + sym + ' via ' + proxy + ' @ ' + host.split('.')[0] +
-                  ' · ' + rows.length + ' bars · chart & base detection updated.', 'ok');
+                  ' · ' + rows.length + ' bars · chart, base & institutional filters updated.', 'ok');
         searchBtn.disabled = false;
         return;
       } catch (e) { lastErr = e; }
@@ -1745,7 +1848,7 @@
     document.getElementById('trendScore').textContent = calcCat(['a1','a10','a2']) + '%';
     document.getElementById('momentumScore').textContent = calcCat(['a5','a6','a7','a8','a9']) + '%';
     document.getElementById('atrWeightedScore').textContent = calcCat(['b1','b2','b3']) + '%';
-    document.getElementById('contextScore').textContent = calcCat(['c1','c2','c3','d1','d2']) + '%';
+    document.getElementById('contextScore').textContent = calcCat(['c1','c2','c3']) + '%';
   }
 
   /* ============================================================ EVENTS */
@@ -1799,12 +1902,12 @@
     });
   });
 
-  /* Expose API for scan.js */
   window.ScorecardApp = {
     loadDaily,
     analyze,
     detectBase,
     getBenchmarkCloses,
+    getBenchmarkRows,
     searchStock,
     checklistData,
     weightMap

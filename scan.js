@@ -20,14 +20,17 @@
   let stopRequested = false;
 
   async function loadSymbols() {
-    try {
-      const res = await fetch("nse500.json", { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const arr = await res.json();
-      if (Array.isArray(arr) && arr.length > 20) {
-        return { list: arr.map(s => String(s).toUpperCase()), source: "nse500.json", warning: false };
-      }
-    } catch (e) { /* fall through */ }
+    const candidates = ["nse_total.json", "nse500.json"];
+    for (const file of candidates) {
+      try {
+        const res = await fetch(file, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const arr = await res.json();
+        if (Array.isArray(arr) && arr.length > 20) {
+          return { list: arr.map(s => String(s).toUpperCase()), source: file, warning: false };
+        }
+      } catch (e) { /* try next */ }
+    }
     return { list: FALLBACK.slice(), source: "fallback list", warning: true };
   }
 
@@ -96,8 +99,9 @@
         <td><span class="badge ${cls}">${r.finalScore}%</span></td>
         <td>${r.ttCount}/8</td>
         <td>${r.baseStatus}</td>
+        <td>${r.instPass != null ? r.instPass : "—"}/5</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="7" style="text-align:center;color:#8a5b00;padding:18px;">No stocks match the current threshold (or scan hasn't started).</td></tr>`;
+    }).join("") || `<tr><td colspan="8" style="text-align:center;color:#8a5b00;padding:18px;">No stocks match the current threshold (or scan hasn't started).</td></tr>`;
 
     tbody.querySelectorAll("tr[data-sym]").forEach(tr => {
       tr.addEventListener("click", () => {
@@ -113,13 +117,13 @@
 
   function saveResults() {
     try {
-      localStorage.setItem("nse500_scan_v1", JSON.stringify({ ts: Date.now(), results }));
+      localStorage.setItem("nse_total_scan_v1", JSON.stringify({ ts: Date.now(), results }));
     } catch (e) { /* quota */ }
   }
 
   function loadSaved() {
     try {
-      const raw = localStorage.getItem("nse500_scan_v1");
+      const raw = localStorage.getItem("nse_total_scan_v1");
       if (!raw) return;
       const obj = JSON.parse(raw);
       if (obj && Array.isArray(obj.results)) {
@@ -132,20 +136,22 @@
   }
 
   function exportCSV() {
-    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Trend Template","Base"]];
+    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Trend Template","Base","Institutional"]];
     results
       .filter(r => !r.error)
       .sort((a, b) => b.finalScore - a.finalScore)
       .forEach(r => rows.push([
         r.symbol,
         r.price != null ? r.price.toFixed(2) : "",
-        r.basicPercent, r.weighted, r.finalScore, r.ttCount + "/8", r.baseStatus
+        r.basicPercent, r.weighted, r.finalScore,
+        r.ttCount + "/8", r.baseStatus,
+        (r.instPass != null ? r.instPass : "") + "/5"
       ]));
     const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `nse500_scan_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `nse_total_scan_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -166,14 +172,16 @@
       const loaded = await loadSymbols();
       symbols = loaded.list;
       if (loaded.warning) {
-        console.warn("nse500.json not found — using fallback list of " + symbols.length);
+        console.warn("nse_total.json / nse500.json not found — using fallback list of " + symbols.length);
       }
     }
 
     const total = symbols.length;
     setProgress(0, total, `Scanning ${total} symbols...`);
 
-    const bench = await app.getBenchmarkCloses();
+    const benchRows = await app.getBenchmarkRows();
+    const bench = benchRows ? benchRows.map(r => r.c) : null;
+
     let done = 0, ok = 0, fail = 0, index = 0;
     const concurrency = 3;
 
@@ -187,7 +195,7 @@
           const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 15000));
           const data = await Promise.race([app.loadDaily(ysym), timeout]);
           const analysis = app.analyze(data.rows);
-          const baseInfo = app.detectBase(data.rows, bench);
+          const baseInfo = app.detectBase(data.rows, bench, benchRows);
           const sc = computeScore(analysis.auto);
           results.push({
             symbol: sym,
@@ -195,6 +203,7 @@
             ...sc,
             ttCount: baseInfo.ttDetails ? baseInfo.ttDetails.count : 0,
             baseStatus: baseInfo.active ? "Base" : (baseInfo.lastBreakout ? (baseInfo.lastBreakout.vol ? "Breakout" : "Weak BO") : "—"),
+            instPass: baseInfo.instPass != null ? baseInfo.instPass : 0,
             ts: Date.now()
           });
           ok++;
