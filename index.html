@@ -214,6 +214,12 @@
   #scanTable .badge.mid { background:#fff3cd; color:#856404; }
   #scanTable .badge.bad { background:#fbe2e2; color:#9e2c2c; }
   .scan-note { font-size:.78rem; color:#5a6f8c; margin-top:10px; }
+   #scanTable thead th[data-sort] { cursor:pointer; user-select:none; }
+  #scanTable thead th[data-sort]:hover { background:#dce6f5; }
+  #scanTable thead th.sort-active { background:#d7e7fc; color:#0b3d91; }
+  #scanTable thead th .sort-arrow { font-size:.7rem; margin-left:4px; opacity:.55; }
+  #scanTable thead th.sort-active .sort-arrow { opacity:1; }
+ 
 </style>
 </head>
 <body>
@@ -456,11 +462,24 @@
     <div class="scan-progress"><div id="scanProgressFill"></div></div>
     <div id="scanTableWrap">
       <table id="scanTable">
-        <thead>
+        
+       
+       
+               <thead>
           <tr>
-            <th>Symbol</th><th>Price</th><th>Basic %</th><th>Weighted %</th><th>Final %</th><th>Trend T.</th><th>Base</th><th>Inst</th>
+            <th data-sort="symbol">Symbol <span class="sort-arrow">↕</span></th>
+            <th data-sort="price">Price <span class="sort-arrow">↕</span></th>
+            <th data-sort="basic">Basic % <span class="sort-arrow">↕</span></th>
+            <th data-sort="weighted">Weighted % <span class="sort-arrow">↕</span></th>
+            <th data-sort="final">Final % <span class="sort-arrow">↕</span></th>
+            <th data-sort="tt">Trend T. <span class="sort-arrow">↕</span></th>
+            <th data-sort="base">Base <span class="sort-arrow">↕</span></th>
+            <th data-sort="inst">Inst <span class="sort-arrow">↕</span></th>
           </tr>
         </thead>
+
+
+       
         <tbody></tbody>
       </table>
     </div>
