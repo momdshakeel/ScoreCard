@@ -23,6 +23,8 @@
     final:    r => (r.finalScore != null ? r.finalScore : -1),
     tt:       r => (r.ttCount != null ? r.ttCount : -1),
     base:     r => (BASE_RANK[r.baseStatus] || 0),
+    delivery: r => (r.deliveryPct != null ? r.deliveryPct : -1),
+    bulk:     r => (r.bulkRecent ? 100 : 0),
     inst:     r => (r.instPass != null ? r.instPass : -1)
   };
 
@@ -125,6 +127,14 @@
 
     tbody.innerHTML = list.map(r => {
       const cls = r.finalScore >= 80 ? "good" : (r.finalScore >= 60 ? "mid" : "bad");
+      const delTxt = (r.deliveryPct != null) ? r.deliveryPct.toFixed(1) + "%" : "—";
+      const delCls = (r.deliveryPct != null && r.deliveryPct >= 50) ? "good" : "";
+      const delCell = (r.deliveryPct != null)
+        ? `<span class="badge ${delCls}">${delTxt}</span>`
+        : `<span>—</span>`;
+      const bulkCell = r.bulkRecent
+        ? `<span class="badge good">${r.bulkSide ? r.bulkSide : 'YES'}</span>`
+        : `<span>—</span>`;
       return `<tr data-sym="${r.symbol}">
         <td class="sym">${r.symbol}</td>
         <td>₹${r.price != null ? r.price.toFixed(2) : "—"}</td>
@@ -133,9 +143,11 @@
         <td><span class="badge ${cls}">${r.finalScore}%</span></td>
         <td>${r.ttCount}/8</td>
         <td>${r.baseStatus}</td>
-        <td>${r.instPass != null ? r.instPass : "—"}/5</td>
+        <td>${delCell}</td>
+        <td>${bulkCell}</td>
+        <td>${r.instPass != null ? r.instPass : "—"}/${r.instAvailable != null ? r.instAvailable : 5}</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="8" style="text-align:center;color:#8a5b00;padding:18px;">No stocks match the current threshold (or scan hasn't started).</td></tr>`;
+    }).join("") || `<tr><td colspan="10" style="text-align:center;color:#8a5b00;padding:18px;">No stocks match the current threshold (or scan hasn't started).</td></tr>`;
 
     tbody.querySelectorAll("tr[data-sym]").forEach(tr => {
       tr.addEventListener("click", () => {
@@ -173,6 +185,150 @@
 
   function exportCSV() {
     const keyFn = SORT_KEYS[sortCol] || SORT_KEYS.final;
-    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Trend Template","Base","Institutional"]];
+    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Trend Template","Base","Delivery %","Bulk Deal","Institutional"]];
     results
-      .filter(r => !r.error
+      .filter(r => !r.error)
+      .sort((a, b) => {
+        const ka = keyFn(a), kb = keyFn(b);
+        if (typeof ka === 'string' || typeof kb === 'string') {
+          const sa = String(ka || '').toUpperCase();
+          const sb = String(kb || '').toUpperCase();
+          return sortDir === 'asc' ? sa.localeCompare(sb) : sb.localeCompare(sa);
+        }
+        return sortDir === 'asc' ? ka - kb : kb - ka;
+      })
+      .forEach(r => rows.push([
+        r.symbol,
+        r.price != null ? r.price.toFixed(2) : "",
+        r.basicPercent, r.weighted, r.finalScore,
+        r.ttCount + "/8", r.baseStatus,
+        r.deliveryPct != null ? r.deliveryPct.toFixed(1) : "",
+        r.bulkRecent ? (r.bulkSide || "YES") : "",
+        (r.instPass != null ? r.instPass : "") + "/" + (r.instAvailable != null ? r.instAvailable : 5)
+      ]));
+    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `nse_total_scan_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  async function runScan() {
+    if (scanning) return;
+    const startBtn = $("scanStartBtn");
+    const stopBtn = $("scanStopBtn");
+    scanning = true;
+    stopRequested = false;
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+    results = [];
+    tbody.innerHTML = "";
+    setProgress(0, 0, "Loading symbol list...");
+
+    if (!symbols.length) {
+      const loaded = await loadSymbols();
+      symbols = loaded.list;
+      if (loaded.warning) {
+        console.warn("nse_total.json / nse500.json not found — using fallback list of " + symbols.length);
+      }
+    }
+
+    const total = symbols.length;
+    setProgress(0, total, `Scanning ${total} symbols...`);
+
+    const benchRows = await app.getBenchmarkRows();
+    const bench = benchRows ? benchRows.map(r => r.c) : null;
+
+    let done = 0, ok = 0, fail = 0, index = 0;
+    const concurrency = 3;
+
+    async function worker() {
+      while (!stopRequested) {
+        const i = index++;
+        if (i >= symbols.length) break;
+        const sym = symbols[i];
+        const ysym = sym.includes(".") ? sym : sym + ".NS";
+        try {
+          const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 15000));
+          const data = await Promise.race([app.loadDaily(ysym), timeout]);
+          const analysis = app.analyze(data.rows);
+          const baseInfo = app.detectBase(data.rows, bench, benchRows);
+          const sc = computeScore(analysis.auto);
+          const delInfo = (baseInfo.institutional && baseInfo.institutional.delivery)
+            ? baseInfo.institutional.delivery
+            : (typeof app.getDeliveryInfo === 'function' ? app.getDeliveryInfo(sym) : null);
+          results.push({
+            symbol: sym,
+            price: analysis.metrics.price,
+            ...sc,
+            ttCount: baseInfo.ttDetails ? baseInfo.ttDetails.count : 0,
+            baseStatus: baseInfo.active ? "Base" : (baseInfo.lastBreakout ? (baseInfo.lastBreakout.vol ? "Breakout" : "Weak BO") : "—"),
+            deliveryPct: delInfo && delInfo.deliveryPct != null ? delInfo.deliveryPct : null,
+            bulkRecent: !!(delInfo && delInfo.bulkRecent),
+            bulkSide: (delInfo && delInfo.bulk && delInfo.bulk.side) ? delInfo.bulk.side : null,
+            instPass: baseInfo.instPass != null ? baseInfo.instPass : 0,
+            instAvailable: baseInfo.instAvailable != null ? baseInfo.instAvailable : 5,
+            ts: Date.now()
+          });
+          ok++;
+        } catch (e) {
+          fail++;
+          results.push({ symbol: sym, error: e.message, ts: Date.now() });
+        }
+        done++;
+        if (done % 5 === 0 || done === total) {
+          setProgress(done, total, `Scanned ${done}/${total} — loaded ${ok}, failed ${fail}`);
+          renderTable();
+        }
+        await new Promise(r => setTimeout(r, 200));
+      }
+    }
+
+    const workers = Array.from({ length: concurrency }, () => worker());
+    await Promise.all(workers);
+
+    scanning = false;
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    setProgress(done, total, stopRequested ? `Stopped at ${done}/${total}` : `Scan complete: ${ok} loaded, ${fail} failed`);
+    renderTable();
+    saveResults();
+  }
+
+  function init() {
+    const startBtn = $("scanStartBtn");
+    const stopBtn = $("scanStopBtn");
+    const exportBtn = $("scanExportBtn");
+    const threshold = $("scanThreshold");
+
+    if (!startBtn) return;
+    startBtn.addEventListener("click", runScan);
+    stopBtn.addEventListener("click", () => { stopRequested = true; });
+    exportBtn.addEventListener("click", exportCSV);
+    threshold.addEventListener("input", renderTable);
+
+    document.querySelectorAll('#scanTable thead th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const col = th.dataset.sort;
+        if (sortCol === col) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortCol = col;
+          sortDir = (col === 'symbol' || col === 'base') ? 'asc' : 'desc';
+        }
+        renderTable();
+      });
+    });
+
+    updateSortIndicators();
+    loadSaved();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();

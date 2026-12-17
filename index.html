@@ -233,7 +233,7 @@
   </div>
   <div class="subhead">
     <i class="fas fa-arrow-right" style="color:#1e6ac7;margin-right:8px;"></i>
-    Search any NSE/BSE stock → indicators computed from Yahoo Finance and mapped to the checklist · chart with indicators, Minervini base detection &amp; institutional filters · NSE Total Market scanner with Delivery % &amp; Bulk Deals
+    Search any NSE/BSE stock → indicators from Yahoo Finance · chart with indicators, Minervini base detection &amp; institutional filters · NSE Total Market scanner with Delivery % &amp; Bulk Deals
   </div>
 
   <div class="search-card">
@@ -510,9 +510,8 @@
   const YAHOO_HOSTS = ['query2.finance.yahoo.com', 'query1.finance.yahoo.com'];
 
   let deliveryBulkData = null;
-  let deliveryBulkLoaded = false;
 
-  /* ============================================================ CHECKLIST (A/B/C only — no manual D) */
+  /* ============================================================ CHECKLIST */
   const checklistData = [
     { group: 'A', id: 'a1',  label: 'Stock must be in an uptrend', weight: 'high' },
     { group: 'A', id: 'a2',  label: 'Price above 10, 20, 50 and 200 EMA', weight: 'high' },
@@ -799,6 +798,44 @@
     };
   }
 
+  /* ============================================================ DELIVERY / BULK */
+  async function loadDeliveryBulkData() {
+    try {
+      const res = await fetch('delivery_bulk.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      deliveryBulkData = await res.json();
+      console.log('✅ delivery_bulk.json loaded, trade date:', deliveryBulkData.tradeDate);
+    } catch (e) {
+      deliveryBulkData = null;
+      console.warn('⚠️ delivery_bulk.json not available:', e.message);
+    }
+    return deliveryBulkData;
+  }
+
+  function getDeliveryInfo(symbol) {
+    const base = String(symbol || '').toUpperCase().replace(/\.(NS|BO)$/i, '');
+    const data = deliveryBulkData;
+    if (!data) {
+      return { available: false, tradeDate: null, deliveryPct: null, deliveryQty: null,
+               deliveryOk: false, bulkAvailable: false, bulkRecent: false, bulk: null };
+    }
+    const del = (data.delivery && data.delivery[base]) ? data.delivery[base] : null;
+    const bul = (data.bulk && data.bulk[base]) ? data.bulk[base] : null;
+    const deliveryPct = (del && del.pct != null) ? Number(del.pct) : null;
+    const deliveryQty = (del && del.qty != null) ? Number(del.qty) : null;
+    const deliveryAvailable = data.deliveryAvailable !== false;
+    const bulkAvailable = data.bulkAvailable !== false;
+    return {
+      available: deliveryAvailable,
+      tradeDate: data.tradeDate || null,
+      deliveryPct, deliveryQty,
+      deliveryOk: deliveryPct != null && deliveryPct >= 50,
+      bulkAvailable,
+      bulkRecent: !!(bulkAvailable && bul),
+      bulk: bul || null
+    };
+  }
+
   /* ============================================================ ANALYZE */
   function analyze(rows) {
     const closes = rows.map(r => r.c);
@@ -919,6 +956,8 @@
       for (const proxy of PROXIES) {
         try {
           const result = await tryProxy(proxy, url);
+          // tag rows with the symbol so detectBase can apply delivery enrichment
+          try { result.rows._symbol = symbol; } catch (e) {}
           return Object.assign(result, { host });
         } catch (e) {
           errors.push(proxy.name + '@' + host.split('.')[0] + ': ' + e.message);
@@ -928,76 +967,6 @@
     const err = new Error('All sources failed. Last error: ' + (errors[errors.length - 1] || 'unknown'));
     err.allErrors = errors;
     throw err;
-  }
-
-  /* ============================================================ DELIVERY / BULK DATA */
-  async function loadDeliveryBulkData() {
-    try {
-      const res = await fetch('delivery_bulk.json?t=' + Date.now(), { cache: 'no-store' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      deliveryBulkData = await res.json();
-      deliveryBulkLoaded = true;
-      console.log('✅ delivery_bulk.json loaded:', deliveryBulkData.tradeDate);
-    } catch (e) {
-      deliveryBulkData = null;
-      deliveryBulkLoaded = false;
-      console.warn('⚠️ delivery_bulk.json not available:', e.message);
-    }
-    return deliveryBulkData;
-  }
-
-  function getDeliveryInfo(symbol) {
-    const base = String(symbol || '').toUpperCase().replace(/\.(NS|BO)$/i, '');
-    const data = deliveryBulkData;
-    if (!data) {
-      return {
-        available: false,
-        tradeDate: null,
-        deliveryPct: null,
-        deliveryQty: null,
-        deliveryOk: false,
-        bulkAvailable: false,
-        bulkRecent: false,
-        bulk: null
-      };
-    }
-    const del = (data.delivery && data.delivery[base]) ? data.delivery[base] : null;
-    const bul = (data.bulk && data.bulk[base]) ? data.bulk[base] : null;
-    const deliveryPct = (del && del.pct != null) ? Number(del.pct) : null;
-    const deliveryQty = (del && del.qty != null) ? Number(del.qty) : null;
-    const deliveryAvailable = data.deliveryAvailable !== false;
-    const bulkAvailable = data.bulkAvailable !== false;
-    return {
-      available: deliveryAvailable,
-      tradeDate: data.tradeDate || null,
-      deliveryPct,
-      deliveryQty,
-      deliveryOk: deliveryPct != null && deliveryPct >= 50,
-      bulkAvailable,
-      bulkRecent: !!(bulkAvailable && bul),
-      bulk: bul || null
-    };
-  }
-
-  function enrichBaseInfo(baseInfo, symbol) {
-    if (!baseInfo || baseInfo.insufficient) return baseInfo;
-    if (baseInfo._deliveryEnriched) return baseInfo;
-    const info = getDeliveryInfo(symbol);
-    baseInfo.delivery = info;
-    let pass = baseInfo.instPass || 0;
-    let avail = baseInfo.instAvailable || 0;
-    if (info.available) {
-      avail += 1;
-      if (info.deliveryOk) pass += 1;
-    }
-    if (info.bulkAvailable) {
-      avail += 1;
-      if (info.bulkRecent) pass += 1;
-    }
-    baseInfo.instPass = pass;
-    baseInfo.instAvailable = avail;
-    baseInfo._deliveryEnriched = true;
-    return baseInfo;
   }
 
   /* ============================================================ UI MAIN */
@@ -1057,4 +1026,979 @@
   let subChart = null;
   let candleSeries = null;
   let ema10Series = null, ema20Series = null, ema50Series = null, ema200Series = null;
-  let atrUpperSeries = null, atrLowerSeries = null, volume
+  let atrUpperSeries = null, atrLowerSeries = null, volumeSeries = null;
+  let lastRows = null, lastSeries = null;
+  let chartSymbol = '', chartYears = 5;
+
+  const chartContainer = document.getElementById('chartContainer');
+  const chartEmpty     = document.getElementById('chartEmpty');
+  const chartSymbolEl  = document.getElementById('chartSymbol');
+  const subChartWrap   = document.getElementById('subChartWrap');
+  const subChartContainer = document.getElementById('subChartContainer');
+  const subChartLabel  = document.getElementById('subChartLabel');
+
+  function ensureMainChart() {
+    if (priceChart) return;
+    if (typeof LightweightCharts === 'undefined') {
+      chartEmpty.innerHTML = '<i class="fas fa-triangle-exclamation" style="font-size:2.5rem;color:#d9a13a;"></i>' +
+        '<p style="color:#856404;">Chart library failed to load. Check internet connection and reload.</p>';
+      return;
+    }
+    priceChart = LightweightCharts.createChart(chartContainer, {
+      width: chartContainer.clientWidth || 800,
+      height: 480,
+      layout: { background: { color: '#ffffff' }, textColor: '#1d2b44',
+        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", fontSize: 12 },
+      grid: { vertLines: { color: '#eef2f8' }, horzLines: { color: '#eef2f8' } },
+      crosshair: {
+        mode: LightweightCharts.CrosshairMode.Normal,
+        vertLine: { color: '#8da1c0', width: 1, style: LightweightCharts.LineStyle.Dashed, labelBackgroundColor: '#1a6ed8' },
+        horzLine: { color: '#8da1c0', width: 1, style: LightweightCharts.LineStyle.Dashed, labelBackgroundColor: '#1a6ed8' }
+      },
+      rightPriceScale: { borderColor: '#dce5f2', scaleMargins: { top: 0.08, bottom: 0.12 } },
+      timeScale: { borderColor: '#dce5f2', timeVisible: false, rightOffset: 5, barSpacing: 6 },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true },
+      handleScale: { mouseWheel: true, pinch: true }
+    });
+    volumeSeries = priceChart.addHistogramSeries({
+      priceFormat: { type: 'volume' },
+      priceScaleId: 'vol',
+      priceLineVisible: false, lastValueVisible: false,
+      color: 'rgba(38,166,154,0.5)'
+    });
+    priceChart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.88, bottom: 0 } });
+    atrLowerSeries = priceChart.addLineSeries({ color: 'rgba(255,152,0,0.55)', lineWidth: 1, lineStyle: 2,
+      crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    atrUpperSeries = priceChart.addLineSeries({ color: 'rgba(255,152,0,0.55)', lineWidth: 1, lineStyle: 2,
+      crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    candleSeries = priceChart.addCandlestickSeries({
+      upColor: '#26a69a', downColor: '#ef5350',
+      borderUpColor: '#26a69a', borderDownColor: '#ef5350',
+      wickUpColor: '#26a69a', wickDownColor: '#ef5350'
+    });
+    ema10Series  = priceChart.addLineSeries({ color: '#00bcd4', lineWidth: 1, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    ema20Series  = priceChart.addLineSeries({ color: '#e91e63', lineWidth: 1, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    ema50Series  = priceChart.addLineSeries({ color: '#2962ff', lineWidth: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    ema200Series = priceChart.addLineSeries({ color: '#ff9800', lineWidth: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    window.addEventListener('resize', resizeCharts);
+  }
+
+  function resizeCharts() {
+    if (priceChart && chartContainer.clientWidth > 0)
+      priceChart.applyOptions({ width: chartContainer.clientWidth });
+    if (subChart && subChartContainer.clientWidth > 0)
+      subChart.applyOptions({ width: subChartContainer.clientWidth });
+  }
+
+  function buildLineData(arr, cutoff) {
+    const out = [];
+    for (let i = 0; i < lastRows.length; i++) {
+      const r = lastRows[i];
+      if (r.t < cutoff) continue;
+      const v = arr[i];
+      if (v == null || !isFinite(v)) continue;
+      out.push({ time: Math.floor(r.t / 1000), value: v });
+    }
+    return out;
+  }
+  function buildATRBand(ema50, atrArr, cutoff, mult) {
+    const out = [];
+    for (let i = 0; i < lastRows.length; i++) {
+      const r = lastRows[i];
+      if (r.t < cutoff) continue;
+      const e = ema50[i], a = atrArr[i];
+      if (e == null || a == null) continue;
+      out.push({ time: Math.floor(r.t / 1000), value: e + a * mult });
+    }
+    return out;
+  }
+  function buildVolumeData(cutoff) {
+    const out = [];
+    for (let i = 0; i < lastRows.length; i++) {
+      const r = lastRows[i];
+      if (r.t < cutoff) continue;
+      out.push({
+        time: Math.floor(r.t / 1000),
+        value: r.v,
+        color: r.c >= r.o ? 'rgba(38,166,154,0.45)' : 'rgba(239,83,80,0.45)'
+      });
+    }
+    return out;
+  }
+  function buildCrossMarkers(cutoff) {
+    const markers = [];
+    for (let i = 1; i < lastRows.length; i++) {
+      const r = lastRows[i];
+      if (r.t < cutoff) continue;
+      const e10 = lastSeries.ema10[i], e20 = lastSeries.ema20[i];
+      const p10 = lastSeries.ema10[i - 1], p20 = lastSeries.ema20[i - 1];
+      if (e10 == null || e20 == null || p10 == null || p20 == null) continue;
+      const time = Math.floor(r.t / 1000);
+      if (e10 > e20 && p10 <= p20)
+        markers.push({ time, position: 'belowBar', color: '#26a69a', shape: 'arrowUp', text: 'GC' });
+      else if (e10 < e20 && p10 >= p20)
+        markers.push({ time, position: 'aboveBar', color: '#ef5350', shape: 'arrowDown', text: 'DC' });
+    }
+    return markers;
+  }
+  function buildMacdHist(cutoff) {
+    const out = [];
+    for (let i = 0; i < lastRows.length; i++) {
+      const r = lastRows[i];
+      if (r.t < cutoff) continue;
+      const v = lastSeries.hist[i];
+      if (v == null || !isFinite(v)) continue;
+      out.push({
+        time: Math.floor(r.t / 1000), value: v,
+        color: v >= 0 ? 'rgba(38,166,154,0.6)' : 'rgba(239,83,80,0.6)'
+      });
+    }
+    return out;
+  }
+  function setIfChecked(id, series, arr, cutoff) {
+    if (document.getElementById(id).checked) series.setData(buildLineData(arr, cutoff));
+    else series.setData([]);
+  }
+
+  function renderChart() {
+    if (!lastRows || !lastSeries) return;
+    chartEmpty.style.display = 'none';
+    chartContainer.style.display = 'block';
+    ensureMainChart();
+    if (!priceChart) return;
+
+    chartSymbolEl.textContent = chartSymbol + ' · ' + chartYears + 'Y';
+    const cutoff = Date.now() - chartYears * 365.25 * 86400000;
+
+    const candleData = [];
+    for (let i = 0; i < lastRows.length; i++) {
+      const r = lastRows[i];
+      if (r.t < cutoff) continue;
+      candleData.push({ time: Math.floor(r.t / 1000), open: r.o, high: r.h, low: r.l, close: r.c });
+    }
+    candleSeries.setData(candleData);
+
+    setIfChecked('ovEMA10',  ema10Series,  lastSeries.ema10,  cutoff);
+    setIfChecked('ovEMA20',  ema20Series,  lastSeries.ema20,  cutoff);
+    setIfChecked('ovEMA50',  ema50Series,  lastSeries.ema50,  cutoff);
+    setIfChecked('ovEMA200', ema200Series, lastSeries.ema200, cutoff);
+
+    if (document.getElementById('ovATR').checked) {
+      atrUpperSeries.setData(buildATRBand(lastSeries.ema50, lastSeries.atr, cutoff, +3));
+      atrLowerSeries.setData(buildATRBand(lastSeries.ema50, lastSeries.atr, cutoff, -3));
+    } else {
+      atrUpperSeries.setData([]); atrLowerSeries.setData([]);
+    }
+
+    if (document.getElementById('ovVol').checked) volumeSeries.setData(buildVolumeData(cutoff));
+    else volumeSeries.setData([]);
+
+    candleSeries.setMarkers(buildAllMarkers(cutoff));
+
+    const vcpToggle = document.getElementById('ovVCP');
+    if (vcpToggle && vcpToggle.checked && lastBaseInfo) drawVCP(lastBaseInfo, cutoff);
+    else clearVCP();
+
+    if (document.getElementById('tab-chart').classList.contains('active')) {
+      priceChart.applyOptions({ width: chartContainer.clientWidth });
+      priceChart.timeScale().fitContent();
+    }
+
+    renderSubChart(cutoff);
+  }
+
+  function renderSubChart(cutoff) {
+    const sel = document.getElementById('subIndicator').value;
+    if (sel === 'none' || !lastRows || !lastSeries) {
+      if (subChart) { subChart.remove(); subChart = null; }
+      subChartWrap.style.display = 'none';
+      return;
+    }
+    subChartWrap.style.display = 'block';
+    const labels = { rsi: 'RSI (14)', mfi: 'MFI (14)', macd: 'MACD (12, 26, 9) — blue MACD · orange Signal · colored Histogram' };
+    subChartLabel.textContent = labels[sel] || '—';
+
+    if (!subChart || subChart._type !== sel) {
+      if (subChart) { subChart.remove(); subChart = null; }
+      subChartContainer.innerHTML = '';
+      subChart = LightweightCharts.createChart(subChartContainer, {
+        width: subChartContainer.clientWidth || 800,
+        height: 170,
+        layout: { background: { color: '#ffffff' }, textColor: '#1d2b44', fontSize: 11 },
+        grid: { vertLines: { color: '#eef2f8' }, horzLines: { color: '#eef2f8' } },
+        rightPriceScale: { borderColor: '#dce5f2' },
+        timeScale: { borderColor: '#dce5f2', timeVisible: true },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+      });
+      subChart._type = sel;
+
+      if (sel === 'rsi' || sel === 'mfi') {
+        const color = sel === 'rsi' ? '#7e57c2' : '#ff9800';
+        const s = subChart.addLineSeries({ color, lineWidth: 2, crosshairMarkerVisible: true });
+        if (sel === 'rsi') {
+          s.createPriceLine({ price: 70, color: '#ef5350', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '70' });
+          s.createPriceLine({ price: 50, color: '#8aa0bd', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: '50' });
+          s.createPriceLine({ price: 30, color: '#26a69a', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '30' });
+        } else {
+          s.createPriceLine({ price: 80, color: '#ef5350', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '80' });
+          s.createPriceLine({ price: 20, color: '#26a69a', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '20' });
+        }
+        subChart._main = s;
+      } else if (sel === 'macd') {
+        subChart._hist = subChart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
+        subChart._macd = subChart.addLineSeries({ color: '#2962ff', lineWidth: 2 });
+        subChart._signal = subChart.addLineSeries({ color: '#ff9800', lineWidth: 2 });
+      }
+      syncTimeScales();
+    }
+
+    if (sel === 'rsi') subChart._main.setData(buildLineData(lastSeries.rsi, cutoff));
+    else if (sel === 'mfi') subChart._main.setData(buildLineData(lastSeries.mfi, cutoff));
+    else if (sel === 'macd') {
+      subChart._hist.setData(buildMacdHist(cutoff));
+      subChart._macd.setData(buildLineData(lastSeries.macd, cutoff));
+      subChart._signal.setData(buildLineData(lastSeries.signal, cutoff));
+    }
+
+    if (document.getElementById('tab-chart').classList.contains('active')) {
+      subChart.applyOptions({ width: subChartContainer.clientWidth });
+      subChart.timeScale().fitContent();
+    }
+  }
+
+  function syncTimeScales() {
+    if (!priceChart || !subChart) return;
+    if (priceChart._syncH) priceChart.timeScale().unsubscribeVisibleLogicalRangeChange(priceChart._syncH);
+    priceChart._syncH = (range) => {
+      if (!range || !subChart || subChart._sync) return;
+      subChart._sync = true;
+      try { subChart.timeScale().setVisibleLogicalRange(range); } catch (e) {}
+      subChart._sync = false;
+    };
+    priceChart.timeScale().subscribeVisibleLogicalRangeChange(priceChart._syncH);
+
+    subChart._syncH = (range) => {
+      if (!range || priceChart._sync) return;
+      priceChart._sync = true;
+      try { priceChart.timeScale().setVisibleLogicalRange(range); } catch (e) {}
+      priceChart._sync = false;
+    };
+    subChart.timeScale().subscribeVisibleLogicalRangeChange(subChart._syncH);
+  }
+
+  document.querySelectorAll('.tf-btn').forEach(btn => {
+    if (!btn.dataset.years) return;
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tf-btn[data-years]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      chartYears = parseInt(btn.dataset.years, 10);
+      renderChart();
+    });
+  });
+  ['ovEMA10','ovEMA20','ovEMA50','ovEMA200','ovATR','ovVol','ovCross','ovVCP'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', renderChart);
+  });
+  document.getElementById('subIndicator').addEventListener('change', () => {
+    if (!lastRows || !lastSeries) return;
+    const cutoff = Date.now() - chartYears * 365.25 * 86400000;
+    renderSubChart(cutoff);
+  });
+
+  /* ============================================================ VCP / MINERVINI + INSTITUTIONAL */
+  function computeRS(arr, i, n3, n6, n9, n12) {
+    if (i < n12) return null;
+    const c = arr[i], c3 = arr[i - n3], c6 = arr[i - n6], c9 = arr[i - n9], c12 = arr[i - n12];
+    if (!c || !c3 || !c6 || !c9 || !c12) return null;
+    return 100 * (0.4 * (c/c3 - 1) + 0.2 * (c/c6 - 1) + 0.2 * (c/c9 - 1) + 0.2 * (c/c12 - 1));
+  }
+
+  function detectBase(rows, benchmarkCloses, benchmarkRows) {
+    const n = rows.length;
+    if (n < 280) return { insufficient: true, message: 'Need at least 280 daily bars for base detection.' };
+
+    const closes = rows.map(r => r.c);
+    const highs  = rows.map(r => r.h);
+    const lows   = rows.map(r => r.l);
+    const sma50 = sma(closes, 50), sma150 = sma(closes, 150), sma200 = sma(closes, 200);
+
+    const hi52 = new Array(n).fill(null), lo52 = new Array(n).fill(null);
+    for (let i = 251; i < n; i++) {
+      let hi = -Infinity, lo = Infinity;
+      for (let j = i - 251; j <= i; j++) {
+        if (highs[j] > hi) hi = highs[j];
+        if (lows[j] < lo) lo = lows[j];
+      }
+      hi52[i] = hi; lo52[i] = lo;
+    }
+
+    const rsDiffArr = new Array(n).fill(null);
+    const benchOK = benchmarkCloses && benchmarkCloses.length >= 253;
+    if (benchOK) {
+      const minLen = Math.min(n, benchmarkCloses.length);
+      for (let i = 252; i < minLen; i++) {
+        const sRS = computeRS(closes, i, 63, 126, 189, 252);
+        const bRS = computeRS(benchmarkCloses, i, 63, 126, 189, 252);
+        if (sRS != null && bRS != null) rsDiffArr[i] = sRS - bRS;
+      }
+    }
+    const rsOK_bar = rsDiffArr.map(d => d == null ? true : d >= 0);
+
+    const ttOK_bar = new Array(n).fill(false);
+    for (let i = 251; i < n; i++) {
+      let count = 0;
+      if (sma150[i] && sma200[i] && closes[i] > sma150[i] && closes[i] > sma200[i]) count++;
+      if (sma150[i] && sma200[i] && sma150[i] > sma200[i]) count++;
+      if (sma200[i] && i >= 22 && sma200[i - 22] && sma200[i] > sma200[i - 22]) count++;
+      if (sma50[i] && sma150[i] && sma200[i] && sma50[i] > sma150[i] && sma50[i] > sma200[i]) count++;
+      if (sma50[i] && closes[i] > sma50[i]) count++;
+      if (lo52[i] && (closes[i] / lo52[i] - 1) * 100 >= 25) count++;
+      if (hi52[i] && (1 - closes[i] / hi52[i]) * 100 <= 25) count++;
+      if (rsOK_bar[i]) count++;
+      ttOK_bar[i] = count >= 8;
+    }
+
+    let bActive = false, bPivot = null, bLow = null, bStart = null, lastBreakout = null;
+    let baseStarts = 0;
+    const minBase = 25, baseLook = 120, maxDepth = 35, bufferPct = 0.1;
+    const maxBelowPvt = 15, volMult = 1.4, buyZonePct = 5;
+
+    const avgVol50 = sma(rows.map(r => r.v), 50);
+
+    for (let i = 280; i < n; i++) {
+      const close = closes[i], high = highs[i], low = lows[i], vol = rows[i].v, ttOK = ttOK_bar[i];
+      let pivotPx = -Infinity, pivotIdx = -1;
+      for (let j = Math.max(0, i - baseLook); j <= i - 1; j++) {
+        if (highs[j] > pivotPx) { pivotPx = highs[j]; pivotIdx = j; }
+      }
+      if (pivotIdx < 0) continue;
+      const barsSince = i - pivotIdx;
+      if (barsSince < 1) continue;
+      let baseLowPx = Infinity;
+      for (let j = pivotIdx; j <= i; j++) if (lows[j] < baseLowPx) baseLowPx = lows[j];
+      const depthCand = (pivotPx - baseLowPx) / pivotPx * 100;
+      const startCond = barsSince >= minBase && depthCand <= maxDepth && ttOK &&
+        close >= pivotPx * (1 - maxBelowPvt / 100) && sma200[i] != null && close > sma200[i];
+      if (!bActive && startCond) {
+        bActive = true; bStart = i - barsSince; bPivot = pivotPx; bLow = baseLowPx;
+        baseStarts++;
+      }
+      if (bActive) {
+        if (low < bLow) bLow = low;
+        const buyPt = bPivot * (1 + bufferPct / 100);
+        if (close > buyPt) {
+          const avgVol = avgVol50[i - 1];
+          const bkVol = avgVol && vol >= volMult * avgVol && close <= buyPt * (1 + buyZonePct / 100);
+          lastBreakout = { bar: i, vol: bkVol, buyPt, pivot: bPivot, low: bLow, start: bStart };
+          bActive = false; bPivot = null; bLow = null; bStart = null;
+        } else if ((bPivot - bLow) / bPivot * 100 > maxDepth || i - bStart > baseLook ||
+                   close < bPivot * (1 - maxBelowPvt / 100) || !ttOK ||
+                   (sma200[i] != null && close < sma200[i])) {
+          bActive = false; bPivot = null; bLow = null; bStart = null;
+        } else {
+          if (high > bPivot) bPivot = high;
+        }
+      }
+    }
+
+    const lastIdx = n - 1;
+    let current = null;
+    if (bActive) {
+      const buyPt = bPivot * (1 + bufferPct / 100);
+      current = { start: bStart, pivot: bPivot, low: bLow, buyPt,
+        depth: (bPivot - bLow) / bPivot * 100, length: lastIdx - bStart,
+        nearPivot: closes[lastIdx] < buyPt && (buyPt - closes[lastIdx]) / buyPt * 100 <= 3 };
+    }
+
+    const i = lastIdx;
+    const ttDetails = {
+      c1: !!(sma150[i] && sma200[i] && closes[i] > sma150[i] && closes[i] > sma200[i]),
+      c2: !!(sma150[i] && sma200[i] && sma150[i] > sma200[i]),
+      c3: !!(sma200[i] && i >= 22 && sma200[i - 22] && sma200[i] > sma200[i - 22]),
+      c4: !!(sma50[i] && sma150[i] && sma200[i] && sma50[i] > sma150[i] && sma50[i] > sma200[i]),
+      c5: !!(sma50[i] && closes[i] > sma50[i]),
+      c6: !!(lo52[i] && (closes[i] / lo52[i] - 1) * 100 >= 25),
+      c7: !!(hi52[i] && (1 - closes[i] / hi52[i]) * 100 <= 25),
+      c8: rsOK_bar[i]
+    };
+    ttDetails.count = [ttDetails.c1, ttDetails.c2, ttDetails.c3, ttDetails.c4,
+                       ttDetails.c5, ttDetails.c6, ttDetails.c7, ttDetails.c8].filter(Boolean).length;
+
+    const adlNH = computeADLNewHigh6m(rows);
+    const liq = computeLiquidity(rows, 20, 5e7);
+    const rsLineNH = computeRSLineNewHigh(closes, benchmarkCloses, 252);
+    const mkt = computeMarketRegime(benchmarkRows);
+    const baseStageOK = baseStarts > 0 && baseStarts <= 2;
+
+    // Delivery / Bulk enrichment using the symbol tag attached by loadDaily
+    const symTag = (rows && rows._symbol) ? rows._symbol : null;
+    const delInfo = symTag ? getDeliveryInfo(symTag) : null;
+
+    const institutional = {
+      rsLineNewHigh: rsLineNH,
+      adlNewHigh6m: adlNH,
+      liquidity: liq,
+      marketRegime: mkt,
+      baseStage: { count: baseStarts, ok: baseStageOK },
+      delivery: delInfo
+    };
+
+    const instChecks = [
+      { key: 'rs',   ok: rsLineNH.available && rsLineNH.ok, available: rsLineNH.available },
+      { key: 'base', ok: baseStageOK, available: baseStarts > 0 },
+      { key: 'adl',  ok: adlNH.ok, available: true },
+      { key: 'liq',  ok: liq.ok, available: true },
+      { key: 'mkt',  ok: mkt.available && mkt.ok, available: mkt.available }
+    ];
+    if (delInfo && delInfo.available) {
+      instChecks.push({ key: 'del', ok: delInfo.deliveryOk, available: true });
+    }
+    if (delInfo && delInfo.bulkAvailable) {
+      instChecks.push({ key: 'bulk', ok: delInfo.bulkRecent, available: true });
+    }
+
+    const instPass = instChecks.filter(c => c.available && c.ok).length;
+    const instAvailable = instChecks.filter(c => c.available).length;
+
+    return {
+      active: bActive,
+      current,
+      lastBreakout,
+      ttOK: ttOK_bar[lastIdx],
+      ttDetails,
+      rsDiff: rsDiffArr[lastIdx],
+      rsAvailable: benchOK && rsDiffArr[lastIdx] != null,
+      institutional,
+      instPass,
+      instAvailable,
+      baseStarts
+    };
+  }
+
+  let benchmarkRowsCache = null;
+  let benchmarkRowsCacheTime = 0;
+  async function getBenchmarkRows() {
+    const now = Date.now();
+    if (benchmarkRowsCache && (now - benchmarkRowsCacheTime) < 5 * 60 * 1000) return benchmarkRowsCache;
+    try {
+      const benchRes = await loadDaily('^NSEI');
+      benchmarkRowsCache = benchRes.rows;
+      benchmarkRowsCacheTime = now;
+      return benchmarkRowsCache;
+    } catch (e) {
+      return null;
+    }
+  }
+  async function getBenchmarkCloses() {
+    const rows = await getBenchmarkRows();
+    return rows ? rows.map(r => r.c) : null;
+  }
+
+  let vcpSeries = [];
+  let lastBaseInfo = null;
+
+  function clearVCP() {
+    vcpSeries.forEach(s => { try { priceChart.removeSeries(s); } catch (e) {} });
+    vcpSeries = [];
+  }
+
+  function drawVCP(baseInfo, cutoff) {
+    clearVCP();
+    if (!baseInfo || baseInfo.insufficient || !priceChart || !lastRows) return;
+    let box = null;
+    if (baseInfo.active && baseInfo.current) {
+      box = { start: baseInfo.current.start, end: lastRows.length - 1,
+              pivot: baseInfo.current.pivot, low: baseInfo.current.low,
+              buyPt: baseInfo.current.buyPt, color: '#2962ff' };
+    } else if (baseInfo.lastBreakout) {
+      box = { start: baseInfo.lastBreakout.start, end: baseInfo.lastBreakout.bar,
+              pivot: baseInfo.lastBreakout.pivot, low: baseInfo.lastBreakout.low,
+              buyPt: baseInfo.lastBreakout.buyPt,
+              color: baseInfo.lastBreakout.vol ? '#00c853' : '#9e9e9e' };
+    }
+    if (!box) return;
+    if (lastRows[box.end].t < cutoff) return;
+
+    const startTime = Math.floor(lastRows[Math.max(0, box.start)].t / 1000);
+    const endTime = Math.floor(lastRows[box.end].t / 1000);
+
+    const mkLine = (value, color, width, style) => {
+      const s = priceChart.addLineSeries({ color, lineWidth: width, lineStyle: style || 0,
+        crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+      s.setData([{ time: startTime, value }, { time: endTime, value }]);
+      vcpSeries.push(s);
+    };
+    mkLine(box.pivot, box.color, 2, 0);
+    mkLine(box.low,   box.color, 2, 0);
+    mkLine(box.buyPt, '#d81b60', 1, 2);
+
+    if (baseInfo.lastBreakout && !baseInfo.active) {
+      const boIdx = baseInfo.lastBreakout.bar;
+      const boTime = Math.floor(lastRows[boIdx].t / 1000);
+      const zoneEndIdx = Math.min(boIdx + 15, lastRows.length - 1);
+      const zoneEndTime = Math.floor(lastRows[zoneEndIdx].t / 1000);
+      const mkZone = (value) => {
+        const s = priceChart.addLineSeries({ color: 'rgba(0,200,83,0.5)', lineWidth: 1, lineStyle: 0,
+          crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+        s.setData([{ time: boTime, value }, { time: zoneEndTime, value }]);
+        vcpSeries.push(s);
+      };
+      mkZone(baseInfo.lastBreakout.buyPt * 1.05);
+      mkZone(baseInfo.lastBreakout.buyPt);
+    }
+  }
+
+  function buildAllMarkers(cutoff) {
+    const markers = [];
+    if (document.getElementById('ovCross').checked) markers.push(...buildCrossMarkers(cutoff));
+    const vcpToggle = document.getElementById('ovVCP');
+    if (vcpToggle && vcpToggle.checked && lastBaseInfo && !lastBaseInfo.insufficient) {
+      if (lastBaseInfo.lastBreakout && lastRows[lastBaseInfo.lastBreakout.bar].t >= cutoff) {
+        const boTime = Math.floor(lastRows[lastBaseInfo.lastBreakout.bar].t / 1000);
+        markers.push({
+          time: boTime, position: 'belowBar',
+          color: lastBaseInfo.lastBreakout.vol ? '#00c853' : '#9e9e9e',
+          shape: 'arrowUp',
+          text: lastBaseInfo.lastBreakout.vol ? 'BO' : 'weak'
+        });
+      }
+      if (lastBaseInfo.active && lastBaseInfo.current && lastBaseInfo.current.nearPivot) {
+        const lastTime = Math.floor(lastRows[lastRows.length - 1].t / 1000);
+        markers.push({ time: lastTime, position: 'aboveBar', color: '#ffc107', shape: 'circle', text: 'near' });
+      }
+    }
+    return markers;
+  }
+
+  function instBadge(label, ok, available, extra) {
+    let cls = 'na', txt = '—';
+    if (available === false) { cls = 'na'; txt = label + ': n/a'; }
+    else if (ok) { cls = 'pass'; txt = label + ': ✓' + (extra ? ' ' + extra : ''); }
+    else { cls = 'fail'; txt = label + ': ✗' + (extra ? ' ' + extra : ''); }
+    return `<span class="inst-badge ${cls}">${txt}</span>`;
+  }
+
+  function renderVCPInfo(baseInfo) {
+    const el = document.getElementById('vcpInfo');
+    const content = document.getElementById('vcpContent');
+    if (!baseInfo) { el.style.display = 'none'; return; }
+    if (baseInfo.insufficient) {
+      el.style.display = 'block';
+      content.innerHTML = `<p style="color:#8a5b00;font-size:0.85rem;">${baseInfo.message}</p>`;
+      return;
+    }
+    el.style.display = 'block';
+    const c = baseInfo.ttDetails;
+    const rows = [
+      ['Price > SMA150 & SMA200', c.c1, true, null],
+      ['SMA150 > SMA200', c.c2, true, null],
+      ['SMA200 rising (22 bars)', c.c3, true, null],
+      ['SMA50 > SMA150 & SMA200', c.c4, true, null],
+      ['Price > SMA50', c.c5, true, null],
+      ['≥25% above 52-week low', c.c6, true, null],
+      ['Within 25% of 52-week high', c.c7, true, null],
+      ['RS beats benchmark', c.c8, baseInfo.rsAvailable, baseInfo.rsDiff]
+    ];
+    const ttHTML = rows.map(([label, ok, avail, diff]) => {
+      let disp, cls, diffTxt = '';
+      if (avail === false) { disp = '—'; cls = ''; diffTxt = ' (benchmark unavailable)'; }
+      else { disp = ok ? '✓' : '✗'; cls = ok ? 'pass' : 'fail'; if (diff != null) diffTxt = ` (${diff.toFixed(1)}%)`; }
+      return `<div class="tt-row"><span>${label}${diffTxt}</span><span class="${cls}">${disp}</span></div>`;
+    }).join('');
+
+    let statusText, statusColor;
+    const lastBarIdx = lastRows ? lastRows.length - 1 : -1;
+    if (baseInfo.lastBreakout && baseInfo.lastBreakout.bar === lastBarIdx) {
+      statusText = baseInfo.lastBreakout.vol ? '🚀 BREAKOUT on volume' : '⚠️ Breakout (weak volume)';
+      statusColor = baseInfo.lastBreakout.vol ? '#00c853' : '#9e9e9e';
+    } else if (baseInfo.active && baseInfo.current && baseInfo.current.nearPivot) {
+      statusText = '🎯 Near pivot (within 3%)'; statusColor = '#c79100';
+    } else if (baseInfo.active) {
+      statusText = '📊 Base forming'; statusColor = '#1a6ed8';
+    } else if (baseInfo.ttOK) {
+      statusText = '✓ Trend template OK, no active base'; statusColor = '#00c853';
+    } else {
+      statusText = '✗ Trend template not met'; statusColor = '#ef5350';
+    }
+
+    let baseDetails = '<p style="color:#8a5b00;font-size:0.82rem;">No active base detected in the last 120 bars.</p>';
+    if (baseInfo.current) {
+      const cur = baseInfo.current;
+      baseDetails = `<div class="kv">
+        <div><b>Pivot (buy point):</b> ₹${cur.buyPt.toFixed(2)}</div>
+        <div><b>Pivot level:</b> ₹${cur.pivot.toFixed(2)}</div>
+        <div><b>Base low:</b> ₹${cur.low.toFixed(2)}</div>
+        <div><b>Buy zone top:</b> ₹${(cur.buyPt * 1.05).toFixed(2)}</div>
+        <div><b>Stop loss (7.5%):</b> ₹${(cur.buyPt * 0.925).toFixed(2)}</div>
+        <div><b>Base depth:</b> ${cur.depth.toFixed(1)}%</div>
+        <div><b>Base length:</b> ${cur.length} bars</div>
+      </div>`;
+    } else if (baseInfo.lastBreakout) {
+      const lb = baseInfo.lastBreakout;
+      const age = lastBarIdx - lb.bar;
+      baseDetails = `<div class="kv">
+        <div><b>Last breakout:</b> ${age} bar${age === 1 ? '' : 's'} ago</div>
+        <div><b>Buy point:</b> ₹${lb.buyPt.toFixed(2)}</div>
+        <div><b>Volume confirmed:</b> ${lb.vol ? '✓ Yes' : '✗ No'}</div>
+      </div>`;
+    }
+
+    const inst = baseInfo.institutional;
+    const del = inst.delivery;
+    let delBadge = '';
+    if (del && del.available && del.deliveryPct != null) {
+      delBadge = instBadge('Delivery', del.deliveryOk, true, del.deliveryPct.toFixed(1) + '%');
+    } else if (del && del.available) {
+      delBadge = `<span class="inst-badge na">Delivery: no data</span>`;
+    }
+    let bulkBadge = '';
+    if (del && del.bulkAvailable) {
+      const side = del.bulk && del.bulk.side ? del.bulk.side : '';
+      bulkBadge = instBadge('Bulk Deal', del.bulkRecent, true, side);
+    }
+
+    const instHTML = `
+      <div style="margin-top:14px; padding-top:12px; border-top:1px solid #eef2f8;">
+        <div style="font-size:0.72rem; text-transform:uppercase; color:#5a6f8c; font-weight:700; margin-bottom:8px;">Institutional / Stage-2 Filters</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          ${instBadge('RS Line 52W High', inst.rsLineNewHigh.ok, inst.rsLineNewHigh.available, inst.rsLineNewHigh.ratio ? inst.rsLineNewHigh.ratio.toFixed(3) : '')}
+          ${instBadge('Base Stage 1/2', inst.baseStage.ok, inst.baseStage.count > 0, '#' + inst.baseStage.count)}
+          ${instBadge('ADL 6M High', inst.adlNewHigh6m.ok, true, '')}
+          ${instBadge('Liquidity ₹5Cr+', inst.liquidity.ok, true, '₹' + (inst.liquidity.avgTurnover20 / 1e7).toFixed(1) + 'Cr')}
+          ${instBadge('Market Regime', inst.marketRegime.ok, inst.marketRegime.available, inst.marketRegime.distDays != null ? 'DD:' + inst.marketRegime.distDays : '')}
+          ${delBadge}
+          ${bulkBadge}
+        </div>
+        <div style="margin-top:6px; font-size:0.78rem; color:#4a6085;">
+          Institutional filters passed: <b>${baseInfo.instPass} / ${baseInfo.instAvailable}</b>
+        </div>
+      </div>`;
+
+    const countNote = baseInfo.rsAvailable ? '' : ' <span style="color:#8a5b00;font-weight:400;">(RS skipped)</span>';
+    content.innerHTML = `
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+        <div>
+          <div style="font-size:0.72rem; text-transform:uppercase; color:#5a6f8c; font-weight:700; margin-bottom:8px;">Minervini Trend Template</div>
+          ${ttHTML}
+          <div style="margin-top:10px; font-size:0.82rem; font-weight:700; color:${c.count === 8 ? '#00c853' : '#856404'};">Criteria met: ${c.count} / 8${countNote}</div>
+        </div>
+        <div>
+          <div style="font-size:0.72rem; text-transform:uppercase; color:#5a6f8c; font-weight:700; margin-bottom:8px;">Base / Pivot / Breakout</div>
+          <div class="vcp-status" style="color:${statusColor};">${statusText}</div>
+          ${baseDetails}
+        </div>
+      </div>
+      ${instHTML}`;
+  }
+
+  /* ============================================================ SEARCH */
+  async function searchStock(raw) {
+    let q = (raw || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!q) { setStatus('Enter a symbol first.', 'error'); return; }
+    if (!/^[A-Z0-9&.\-^]{1,20}$/.test(q)) { setStatus('Invalid symbol format.', 'error'); return; }
+
+    searchBtn.disabled = true;
+    metricsGrid.innerHTML = '';
+    setStatus('Fetching data…', '');
+
+    const candidates = (q.includes('.') || q.startsWith('^')) ? [q] : [q + '.NS', q + '.BO'];
+    let lastErr = null;
+
+    for (const sym of candidates) {
+      try {
+        setStatus('Fetching ' + sym + ' from Yahoo Finance…', '');
+        const { rows, proxy, host } = await loadDaily(sym);
+        const res = analyze(rows);
+        applyAnalysis(res);
+        renderMetrics(sym, res.metrics);
+
+        lastRows = rows;
+        lastSeries = res.series;
+        chartSymbol = sym.replace(/\.(NS|BO)$/, '');
+
+        const benchmarkRows = await getBenchmarkRows();
+        const benchmarkCloses = benchmarkRows ? benchmarkRows.map(r => r.c) : null;
+        lastBaseInfo = detectBase(rows, benchmarkCloses, benchmarkRows);
+        renderChart();
+        renderVCPInfo(lastBaseInfo);
+
+        setStatus('✅ Loaded ' + sym + ' via ' + proxy + ' @ ' + host.split('.')[0] +
+                  ' · ' + rows.length + ' bars · chart, base & institutional filters updated.', 'ok');
+        searchBtn.disabled = false;
+        return;
+      } catch (e) { lastErr = e; }
+    }
+
+    let msg = '❌ Could not load "' + q + '". ';
+    if (lastErr) msg += lastErr.message + '. ';
+    msg += CUSTOM_PROXY
+      ? 'Check your Cloudflare Worker returns {"ok":true} at /?health=1 — see the help box above.'
+      : 'Public CORS proxies are rate-limited. Set up the Cloudflare Worker and set CUSTOM_PROXY.';
+    setStatus(msg, 'error');
+    searchBtn.disabled = false;
+  }
+
+  /* ============================================================ AUTOCOMPLETE */
+  const symbolDropdown = document.getElementById('symbolDropdown');
+  let searchTimer = null, searchAbort = null;
+  let dropdownItems = [], activeIndex = -1, justSelected = false;
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  async function fetchSuggestions(q) {
+    const yahooUrl = 'https://query1.finance.yahoo.com/v1/finance/search?q=' +
+      encodeURIComponent(q) + '&quotesCount=25&newsCount=0&enableFuzzyQuery=false&quotesQueryId=tss_match_phrase_query';
+    const bases = [];
+    if (CUSTOM_PROXY) bases.push(CUSTOM_PROXY + '?url=' + encodeURIComponent(yahooUrl));
+    bases.push('https://corsproxy.io/?url=' + encodeURIComponent(yahooUrl));
+    bases.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(yahooUrl));
+    let lastErr = null;
+    for (const target of bases) {
+      try {
+        const res = await fetch(target, { signal: searchAbort ? searchAbort.signal : undefined });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        const quotes = Array.isArray(json.quotes) ? json.quotes : [];
+        return quotes
+          .filter(x => x.symbol && (x.symbol.endsWith('.NS') || x.symbol.endsWith('.BO')))
+          .filter(x => !x.quoteType || x.quoteType === 'EQUITY' || x.quoteType === 'ETF')
+          .map(x => ({
+            symbol: x.symbol,
+            base: x.symbol.replace(/\.(NS|BO)$/, ''),
+            exchange: x.exchange === 'NSI' ? 'NSE' : (x.exchange === 'BSE' ? 'BSE' : (x.exchDisp || '')),
+            name: x.longname || x.shortname || x.symbol
+          })).slice(0, 12);
+      } catch (e) { if (e.name === 'AbortError') throw e; lastErr = e; }
+    }
+    throw lastErr || new Error('search failed');
+  }
+  function renderDropdown(items) {
+    dropdownItems = items; activeIndex = -1;
+    if (!items.length) symbolDropdown.innerHTML =
+      '<div class="symbol-item no-results">No NSE/BSE stocks match — try a shorter or different query</div>';
+    else symbolDropdown.innerHTML = items.map((x, i) =>
+      '<div class="symbol-item" data-index="' + i + '">' +
+        '<div><div class="sym">' + escapeHtml(x.base) + '</div>' +
+        '<div class="name">' + escapeHtml(x.name) + '</div></div>' +
+        '<span class="exch">' + escapeHtml(x.exchange) + '</span>' +
+      '</div>').join('');
+    symbolDropdown.classList.add('open');
+  }
+  function closeDropdown() { symbolDropdown.classList.remove('open'); activeIndex = -1; }
+  function selectSymbol(item) { symbolInput.value = item.base; justSelected = true; closeDropdown(); searchStock(item.base); }
+  function updateActive() {
+    symbolDropdown.querySelectorAll('.symbol-item').forEach((el, i) => {
+      el.classList.toggle('active', i === activeIndex);
+      if (i === activeIndex) el.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  symbolDropdown.addEventListener('mousedown', e => {
+    const el = e.target.closest('.symbol-item');
+    if (!el || el.classList.contains('no-results')) return;
+    e.preventDefault();
+    const i = parseInt(el.dataset.index, 10);
+    if (dropdownItems[i]) selectSymbol(dropdownItems[i]);
+  });
+  symbolInput.addEventListener('input', () => {
+    if (justSelected) { justSelected = false; return; }
+    const q = symbolInput.value.trim();
+    clearTimeout(searchTimer);
+    if (q.length < 2) { closeDropdown(); return; }
+    searchTimer = setTimeout(async () => {
+      if (searchAbort) searchAbort.abort();
+      searchAbort = new AbortController();
+      try { renderDropdown(await fetchSuggestions(q)); }
+      catch (e) {
+        if (e.name !== 'AbortError') {
+          symbolDropdown.innerHTML = '<div class="symbol-item no-results">Search unavailable — type the full symbol and press Analyze</div>';
+          symbolDropdown.classList.add('open');
+        }
+      }
+    }, 250);
+  });
+  symbolInput.addEventListener('focus', () => {
+    if (dropdownItems.length && symbolInput.value.trim().length >= 2) symbolDropdown.classList.add('open');
+  });
+  symbolInput.addEventListener('blur', () => setTimeout(closeDropdown, 150));
+  symbolInput.addEventListener('keydown', e => {
+    if (!symbolDropdown.classList.contains('open')) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); activeIndex = Math.min(activeIndex + 1, dropdownItems.length - 1); updateActive(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); activeIndex = Math.max(activeIndex - 1, -1); updateActive(); }
+    else if (e.key === 'Enter') { if (activeIndex >= 0 && dropdownItems[activeIndex]) { e.preventDefault(); e.stopImmediatePropagation(); selectSymbol(dropdownItems[activeIndex]); } }
+    else if (e.key === 'Escape') closeDropdown();
+  });
+
+  /* ============================================================ SCORING */
+  function getWeightedScore() {
+    let total = 0, earned = 0;
+    for (const id of getAllIds()) {
+      const w = weightMap[checkboxes[id].dataset.weight] || 7;
+      total += w;
+      if (checkboxes[id].checked) earned += w;
+    }
+    return total > 0 ? Math.round((earned / total) * 100) : 0;
+  }
+  function getATRScore() {
+    const map = { '0-3': 100, '3-5': 80, '5-7': 50, '7-10': 20, '10+': 0 };
+    return map[document.getElementById('atrMultipleSelect').value] ?? 80;
+  }
+  function getConfluenceBonus() {
+    let bonus = 0;
+    const c = getCheckedIds();
+    const mc = ['a5','a6','a7'].filter(id => c.includes(id)).length;
+    if (mc >= 2) bonus += 3; if (mc === 3) bonus += 5;
+    const mac = ['a7','a8','a9'].filter(id => c.includes(id)).length;
+    if (mac >= 2) bonus += 3; if (mac === 3) bonus += 5;
+    const atrC = ['b1','b2','b3'].filter(id => c.includes(id)).length;
+    if (atrC === 3) bonus += 5; else if (atrC >= 2) bonus += 3;
+    const wein = ['c1','c2','c3'].filter(id => c.includes(id)).length;
+    if (wein === 3) bonus += 5; else if (wein >= 2) bonus += 3;
+    const trend = ['a1','a10','a2'].filter(id => c.includes(id)).length;
+    if (trend === 3) bonus += 5; else if (trend >= 2) bonus += 3;
+    return Math.min(bonus, 20);
+  }
+  function getContradictions() {
+    let n = 0;
+    const c = getCheckedIds();
+    if (c.includes('a5') && !c.includes('a6')) n++;
+    if (c.includes('a7') && !c.includes('a8')) n++;
+    if (c.includes('b1') && c.includes('b2') && !c.includes('b3')) n++;
+    return n;
+  }
+  function updateAll() {
+    const total = getTotalItems();
+    const checked = getCheckedCount();
+    const basicPercent = total > 0 ? Math.round((checked / total) * 100) : 0;
+    const weighted = getWeightedScore();
+    const atrScore = getATRScore();
+    const confluence = getConfluenceBonus();
+    const contradictions = getContradictions();
+    let finalScore = Math.min(Math.max(weighted + confluence - contradictions * 5, 0), 100);
+
+    document.getElementById('totalItems').textContent = total;
+    document.getElementById('checkedCount').textContent = checked;
+    document.getElementById('scorePercent').textContent = basicPercent + '%';
+    document.getElementById('totalScore').textContent = checked;
+    document.getElementById('maxScore').textContent = total;
+    document.getElementById('percentDisplay').textContent = basicPercent + '%';
+
+    const tag = document.getElementById('decisionTag');
+    if (basicPercent >= 70) { tag.textContent = '✅ TAKE LONG POSITION'; tag.className = 'decision-tag positive'; }
+    else if (basicPercent >= 40) { tag.textContent = '⚠️ CAUTION / AVOID'; tag.className = 'decision-tag moderate'; }
+    else { tag.textContent = '❌ NO ENTRY'; tag.className = 'decision-tag negative'; }
+
+    document.getElementById('weightedScore').textContent = weighted + '%';
+    document.getElementById('confluenceBonus').textContent = '+' + confluence + '%';
+    document.getElementById('atrScoreDisplay').textContent = atrScore + '%';
+
+    const cid = getCheckedIds();
+    document.getElementById('momentumConfluence').textContent = ['a5','a6','a7'].filter(id => cid.includes(id)).length + '/3';
+    document.getElementById('atrConfluence').textContent = ['b1','b2','b3'].filter(id => cid.includes(id)).length + '/3';
+    document.getElementById('weinsteinConfluence').textContent = ['c1','c2','c3'].filter(id => cid.includes(id)).length + '/3';
+
+    let lvl, color, strength;
+    if (finalScore >= 80) { lvl = 'High'; color = '#28a745'; strength = 'Strong'; }
+    else if (finalScore >= 60) { lvl = 'Moderate'; color = '#ffc107'; strength = 'Moderate'; }
+    else if (finalScore >= 40) { lvl = 'Low'; color = '#fd7e14'; strength = 'Weak'; }
+    else { lvl = 'Very Low'; color = '#dc3545'; strength = 'Very Weak'; }
+    document.getElementById('confidenceLevel').textContent = lvl;
+    document.getElementById('confidenceFill').style.width = finalScore + '%';
+    document.getElementById('confidenceFill').style.background = color;
+    document.getElementById('signalStrength').textContent = strength;
+    document.getElementById('confluenceCount').textContent = Math.floor(confluence / 3);
+    document.getElementById('contradictions').textContent = contradictions;
+
+    document.getElementById('basicScoreDisplay').textContent = basicPercent + '%';
+    document.getElementById('weightedScoreDisplay').textContent = weighted + '%';
+    document.getElementById('confluenceApplied').textContent = confluence > 0 ? 'Yes (+' + confluence + '%)' : 'No';
+    document.getElementById('finalAdvancedScore').textContent = finalScore + '%';
+
+    const calcCat = (ids) => {
+      let tw = 0, ew = 0;
+      ids.forEach(id => {
+        if (!checkboxes[id]) return;
+        const w = weightMap[checkboxes[id].dataset.weight] || 7;
+        tw += w; if (checkboxes[id].checked) ew += w;
+      });
+      return tw > 0 ? Math.round((ew / tw) * 100) : 0;
+    };
+    document.getElementById('trendScore').textContent = calcCat(['a1','a10','a2']) + '%';
+    document.getElementById('momentumScore').textContent = calcCat(['a5','a6','a7','a8','a9']) + '%';
+    document.getElementById('atrWeightedScore').textContent = calcCat(['b1','b2','b3']) + '%';
+    document.getElementById('contextScore').textContent = calcCat(['c1','c2','c3']) + '%';
+  }
+
+  /* ============================================================ EVENTS */
+  getAllIds().forEach(id => checkboxes[id].addEventListener('change', updateAll));
+  document.getElementById('atrMultipleSelect').addEventListener('change', updateAll);
+
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    getAllIds().forEach(id => {
+      checkboxes[id].checked = false;
+      const b = document.getElementById('auto-' + id);
+      if (b) b.style.display = 'none';
+      const row = document.getElementById('row-' + id);
+      if (row) row.classList.remove('auto-hit');
+    });
+    document.getElementById('atrMultipleSelect').value = '3-5';
+    metricsGrid.innerHTML = '';
+    setStatus('Reset. Search a symbol to auto-populate again.', '');
+    updateAll();
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    symbolInput.value = ''; symbolInput.focus();
+  });
+
+  searchBtn.addEventListener('click', () => searchStock(symbolInput.value));
+  symbolInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !symbolDropdown.classList.contains('open')) {
+      e.preventDefault(); searchStock(symbolInput.value);
+    }
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.getElementById('tab-' + this.dataset.tab).classList.add('active');
+
+      if (this.dataset.tab === 'chart') {
+        setTimeout(() => {
+          if (priceChart) {
+            priceChart.applyOptions({ width: chartContainer.clientWidth });
+            priceChart.timeScale().fitContent();
+          }
+          if (subChart) {
+            subChart.applyOptions({ width: subChartContainer.clientWidth });
+            subChart.timeScale().fitContent();
+          }
+        }, 40);
+      }
+    });
+  });
+
+  /* Expose API for scan.js */
+  window.ScorecardApp = {
+    loadDaily,
+    analyze,
+    detectBase,
+    getBenchmarkCloses,
+    getBenchmarkRows,
+    getDeliveryInfo,
+    searchStock,
+    checklistData,
+    weightMap
+  };
+
+  updateAll();
+
+  // Load delivery_bulk.json once at startup; harmless if missing
+  loadDeliveryBulkData();
+})();
+</script>
+<script src="scan.js?v=2"></script>
+</body>
+</html>
