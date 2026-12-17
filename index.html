@@ -152,6 +152,37 @@
   #scanTable thead th.sort-active { background:#d7e7fc; color:#0b3d91; }
   #scanTable thead th .sort-arrow { font-size:.7rem; margin-left:4px; opacity:.55; }
   #scanTable thead th.sort-active .sort-arrow { opacity:1; }
+
+  /* Hover popup on chart */
+  #chartPopup {
+    position: fixed; display: none; z-index: 1000;
+    background: rgba(18,26,44,0.96); color:#fff;
+    border-radius:10px; padding:10px 12px;
+    font-size:0.78rem; line-height:1.5;
+    box-shadow:0 8px 24px rgba(0,0,0,.35);
+    border:1px solid rgba(255,255,255,.1);
+    min-width:190px; max-width:300px;
+    pointer-events:none;
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    backdrop-filter:blur(6px);
+  }
+  #chartPopup .pp-date { font-weight:700; color:#8fc4ff; margin-bottom:4px; font-size:0.82rem; }
+  #chartPopup .pp-ohlc {
+    display:flex; gap:8px; flex-wrap:wrap;
+    font-size:0.75rem; color:#d4e0f5;
+    margin-bottom:6px; padding-bottom:6px;
+    border-bottom:1px solid rgba(255,255,255,.12);
+  }
+  #chartPopup .pp-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:1px 0; }
+  #chartPopup .pp-label { color:#b8c8e3; font-size:0.75rem; }
+  #chartPopup .pp-value { font-weight:700; font-size:0.78rem; }
+  #chartPopup .pp-badge {
+    display:inline-block; padding:0 5px; border-radius:6px;
+    font-size:0.62rem; font-weight:800; margin-left:4px; letter-spacing:0.4px;
+  }
+  #chartPopup .pp-badge.hve { background:#00E676; color:#000; }
+  #chartPopup .pp-badge.hvy { background:#2962FF; color:#fff; }
+  #chartPopup .pp-badge.hvq { background:#00B0FF; color:#fff; }
 </style>
 </head>
 <body>
@@ -165,7 +196,7 @@
   </div>
   <div class="subhead">
     <i class="fas fa-arrow-right" style="color:#1e6ac7;margin-right:8px;"></i>
-    Search any NSE/BSE stock → chart with HLC/OHLC/Candles/Line, volume milestones (HVE/HVY/HVQ), Minervini base detection &amp; institutional filters · NSE Total Market scanner
+    Search any NSE/BSE stock → chart with HLC/OHLC/Candles/Line, volume milestones (HVE/HVY/HVQ), Minervini base detection &amp; institutional filters · hover any candle for a live popup · NSE Total Market scanner
   </div>
 
   <div class="search-card">
@@ -343,6 +374,9 @@
       <label class="ov-toggle"><input type="checkbox" id="ovEMA20" checked><span class="swatch" style="background:#e91e63;"></span> EMA 20</label>
       <label class="ov-toggle"><input type="checkbox" id="ovEMA50" checked><span class="swatch" style="background:#2962ff;"></span> EMA 50</label>
       <label class="ov-toggle"><input type="checkbox" id="ovEMA200" checked><span class="swatch" style="background:#ff9800;"></span> EMA 200</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovSMA150"><span class="swatch" style="background:#ffd54f;"></span> SMA 150</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovSMA200"><span class="swatch" style="background:#e57373;"></span> SMA 200</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovRS"><span class="swatch" style="background:#9c27b0;"></span> RS vs NIFTY</label>
       <label class="ov-toggle"><input type="checkbox" id="ovATR"><span class="swatch" style="background:#ff9800;"></span> ATR Bands</label>
       <label class="ov-toggle"><input type="checkbox" id="ovVol" checked>📊 Volume (HVE/HVY/HVQ)</label>
       <label class="ov-toggle"><input type="checkbox" id="ovCross">🎯 Cross Markers</label>
@@ -359,7 +393,7 @@
       </select>
     </div>
 
-    <div class="chart-wrap">
+    <div class="chart-wrap" id="mainChartWrap">
       <div id="chartContainer"></div>
       <div id="chartEmpty">
         <i class="fas fa-chart-area" style="font-size:3rem;"></i>
@@ -381,7 +415,7 @@
       <span class="lg"><span class="sw" style="background:#e91e63;"></span> EMA 20</span>
       <span class="lg"><span class="sw" style="background:#2962ff;"></span> EMA 50</span>
       <span class="lg"><span class="sw" style="background:#ff9800;"></span> EMA 200</span>
-      <span style="margin-left:auto;color:#8aa0bd;">Hover for prices · scroll to zoom · drag to pan · synced panes</span>
+      <span style="margin-left:auto;color:#8aa0bd;">Hover any bar for popup · scroll to zoom · drag to pan · synced panes</span>
     </div>
 
     <div class="vol-legend" id="volLegend"></div>
@@ -426,6 +460,8 @@
       Click any column header to sort; click any row to load it into the checklist and chart.
     </p>
   </div>
+
+  <div id="chartPopup"></div>
 
   <div class="footnote">
     <i class="fas fa-arrow-up" style="color:#2266c0;"></i>
@@ -950,12 +986,16 @@
   let priceChart = null, subChart = null;
   let priceSeries = null;
   let ema10Series = null, ema20Series = null, ema50Series = null, ema200Series = null;
+  let sma150Series = null, sma200Series = null, rsSeries = null;
   let atrUpperSeries = null, atrLowerSeries = null, volumeSeries = null, volMaSeries = null;
   let lastRows = null, lastSeries = null;
   let chartSymbol = '', chartYears = 5;
   let chartType = 'hlc';
   let vcpSeries = [];
   let lastBaseInfo = null;
+  let popupCache = { ema10:null, ema20:null, ema50:null, ema200:null,
+                     sma150:null, sma200:null, rsRatio:null, rsMax52:null,
+                     volMil:null, rows:null };
 
   const chartContainer = document.getElementById('chartContainer');
   const chartEmpty     = document.getElementById('chartEmpty');
@@ -1031,7 +1071,12 @@
     ema20Series  = priceChart.addLineSeries({ color: '#e91e63', lineWidth: 1, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
     ema50Series  = priceChart.addLineSeries({ color: '#2962ff', lineWidth: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
     ema200Series = priceChart.addLineSeries({ color: '#ff9800', lineWidth: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    sma150Series = priceChart.addLineSeries({ color: '#ffd54f', lineWidth: 1, lineStyle: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    sma200Series = priceChart.addLineSeries({ color: '#e57373', lineWidth: 1, lineStyle: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    rsSeries = priceChart.addLineSeries({ color: '#9c27b0', lineWidth: 1, priceScaleId: 'rs', crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    priceChart.priceScale('rs').applyOptions({ scaleMargins: { top: 0.85, bottom: 0.02 }, visible: false });
     window.addEventListener('resize', resizeCharts);
+    attachCrosshairHandler();
     if (subChart) syncTimeScales();
   }
 
@@ -1040,6 +1085,7 @@
     priceChart = null;
     priceSeries = null;
     ema10Series = ema20Series = ema50Series = ema200Series = null;
+    sma150Series = sma200Series = rsSeries = null;
     atrUpperSeries = atrLowerSeries = volumeSeries = volMaSeries = null;
     vcpSeries = [];
     renderChart();
@@ -1162,6 +1208,105 @@
       `<span style="color:#8aa0bd;">— colours: neon/green = HVE, blue/purple = HVY, sky/orange = HVQ, faded = normal</span>`;
   }
 
+  /* POPUP */
+  function formatIndianVolume(v) {
+    if (v == null || !isFinite(v)) return '—';
+    if (v >= 1e7) return (v / 1e7).toFixed(2) + ' Cr';
+    if (v >= 1e5) return (v / 1e5).toFixed(2) + ' L';
+    return Math.round(v).toLocaleString('en-IN');
+  }
+  function fmtShortDate(ms) {
+    const d = new Date(ms);
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return d.getDate().toString().padStart(2,'0') + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+  }
+  function popupRowHTML(label, value, color, badge) {
+    const badgeHTML = badge ? ` <span class="pp-badge ${badge.cls}">${badge.text}</span>` : '';
+    return `<div class="pp-row"><span class="pp-label">${label}</span><span class="pp-value" style="color:${color};">${value}${badgeHTML}</span></div>`;
+  }
+
+  function onCrosshairMove(param) {
+    const popup = document.getElementById('chartPopup');
+    if (!popup) return;
+    if (!param || param.time == null || !param.point || !lastRows || !popupCache.rows) {
+      popup.style.display = 'none';
+      return;
+    }
+    const t = param.time;
+    let idx = -1;
+    for (let i = lastRows.length - 1; i >= 0; i--) {
+      if (Math.floor(lastRows[i].t / 1000) === t) { idx = i; break; }
+    }
+    if (idx < 0) { popup.style.display = 'none'; return; }
+    const r = lastRows[idx];
+    const rows = [];
+
+    if (document.getElementById('ovEMA10').checked && popupCache.ema10 && popupCache.ema10[idx] != null)
+      rows.push(popupRowHTML('EMA 10', popupCache.ema10[idx].toFixed(2), '#00bcd4'));
+    if (document.getElementById('ovEMA20').checked && popupCache.ema20 && popupCache.ema20[idx] != null)
+      rows.push(popupRowHTML('EMA 20', popupCache.ema20[idx].toFixed(2), '#e91e63'));
+    if (document.getElementById('ovEMA50').checked && popupCache.ema50 && popupCache.ema50[idx] != null)
+      rows.push(popupRowHTML('EMA 50', popupCache.ema50[idx].toFixed(2), '#2962ff'));
+    if (document.getElementById('ovEMA200').checked && popupCache.ema200 && popupCache.ema200[idx] != null)
+      rows.push(popupRowHTML('EMA 200', popupCache.ema200[idx].toFixed(2), '#ff9800'));
+    if (document.getElementById('ovSMA150').checked && popupCache.sma150 && popupCache.sma150[idx] != null)
+      rows.push(popupRowHTML('SMA 150', popupCache.sma150[idx].toFixed(2), '#ffd54f'));
+    if (document.getElementById('ovSMA200').checked && popupCache.sma200 && popupCache.sma200[idx] != null)
+      rows.push(popupRowHTML('SMA 200', popupCache.sma200[idx].toFixed(2), '#e57373'));
+    if (document.getElementById('ovRS').checked && popupCache.rsRatio && popupCache.rsRatio[idx] != null) {
+      const ratio = popupCache.rsRatio[idx];
+      const max = popupCache.rsMax52 ? popupCache.rsMax52[idx] : null;
+      const atHi = max && ratio >= max * 0.999;
+      const val = ratio.toFixed(4) + (atHi ? ' · 52W High ✓' : '');
+      rows.push(popupRowHTML('RS vs NIFTY', val, '#9c27b0'));
+    }
+    if (document.getElementById('ovVol').checked && popupCache.volMil) {
+      const vm = popupCache.volMil;
+      let badge = null, color = '#cfd8dc';
+      if (vm.hve[idx]) { badge = { cls: 'hve', text: 'HVE' }; color = r.c >= r.o ? '#00E676' : '#FF1744'; }
+      else if (vm.hvy[idx]) { badge = { cls: 'hvy', text: 'HVY' }; color = r.c >= r.o ? '#2962FF' : '#D500F9'; }
+      else if (vm.hvq[idx]) { badge = { cls: 'hvq', text: 'HVQ' }; color = r.c >= r.o ? '#00B0FF' : '#FF9100'; }
+      else if (vm.ma50[idx] != null && (r.v || 0) > vm.ma50[idx]) color = r.c >= r.o ? '#4CAF50' : '#EF5350';
+      rows.push(popupRowHTML('Volume', formatIndianVolume(r.v), color, badge));
+      if (vm.ma50[idx] != null) rows.push(popupRowHTML('Vol MA 50', formatIndianVolume(vm.ma50[idx]), '#ffeb3b'));
+    }
+
+    if (!rows.length) { popup.style.display = 'none'; return; }
+
+    const header = `<div class="pp-date">${fmtShortDate(r.t)}</div>` +
+      `<div class="pp-ohlc">` +
+        `<span>O <b>${r.o.toFixed(2)}</b></span>` +
+        `<span>H <b>${r.h.toFixed(2)}</b></span>` +
+        `<span>L <b>${r.l.toFixed(2)}</b></span>` +
+        `<span>C <b style="color:${r.c >= r.o ? '#26a69a' : '#ef5350'};">${r.c.toFixed(2)}</b></span>` +
+      `</div>`;
+    popup.innerHTML = header + rows.join('');
+    popup.style.display = 'block';
+
+    const rect = chartContainer.getBoundingClientRect();
+    const px = rect.left + param.point.x;
+    const py = rect.top + param.point.y;
+    let left = px + 16, top = py - 16;
+    popup.style.left = left + 'px';
+    popup.style.top = top + 'px';
+    const pr = popup.getBoundingClientRect();
+    if (pr.right > window.innerWidth - 8) {
+      left = px - pr.width - 16;
+      if (left < 8) left = 8;
+      popup.style.left = left + 'px';
+    }
+    if (pr.top < 8) popup.style.top = '8px';
+    if (pr.bottom > window.innerHeight - 8) {
+      popup.style.top = Math.max(8, window.innerHeight - pr.height - 8) + 'px';
+    }
+  }
+
+  function attachCrosshairHandler() {
+    if (!priceChart || priceChart._crosshairAttached) return;
+    priceChart._crosshairAttached = true;
+    priceChart.subscribeCrosshairMove(onCrosshairMove);
+  }
+
   function renderChart() {
     if (!lastRows || !lastSeries) return;
     chartEmpty.style.display = 'none';
@@ -1185,6 +1330,15 @@
     setIfChecked('ovEMA20',  ema20Series,  lastSeries.ema20,  cutoff);
     setIfChecked('ovEMA50',  ema50Series,  lastSeries.ema50,  cutoff);
     setIfChecked('ovEMA200', ema200Series, lastSeries.ema200, cutoff);
+    if (document.getElementById('ovSMA150').checked && popupCache.sma150)
+      sma150Series.setData(buildLineData(popupCache.sma150, cutoff));
+    else sma150Series.setData([]);
+    if (document.getElementById('ovSMA200').checked && popupCache.sma200)
+      sma200Series.setData(buildLineData(popupCache.sma200, cutoff));
+    else sma200Series.setData([]);
+    if (document.getElementById('ovRS').checked && popupCache.rsRatio)
+      rsSeries.setData(buildLineData(popupCache.rsRatio, cutoff));
+    else rsSeries.setData([]);
     if (document.getElementById('ovATR').checked) {
       atrUpperSeries.setData(buildATRBand(lastSeries.ema50, lastSeries.atr, cutoff, +3));
       atrLowerSeries.setData(buildATRBand(lastSeries.ema50, lastSeries.atr, cutoff, -3));
@@ -1298,7 +1452,7 @@
       rebuildChart();
     });
   });
-  ['ovEMA10','ovEMA20','ovEMA50','ovEMA200','ovATR','ovVol','ovCross','ovVCP'].forEach(id => {
+  ['ovEMA10','ovEMA20','ovEMA50','ovEMA200','ovSMA150','ovSMA200','ovRS','ovATR','ovVol','ovCross','ovVCP'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('change', renderChart);
   });
@@ -1668,6 +1822,34 @@
         chartSymbol = sym.replace(/\.(NS|BO)$/, '');
         const benchmarkRows = await getBenchmarkRows();
         const benchmarkCloses = benchmarkRows ? benchmarkRows.map(r => r.c) : null;
+        const closes = rows.map(r => r.c);
+        popupCache.ema10 = res.series.ema10;
+        popupCache.ema20 = res.series.ema20;
+        popupCache.ema50 = res.series.ema50;
+        popupCache.ema200 = res.series.ema200;
+        popupCache.sma150 = sma(closes, 150);
+        popupCache.sma200 = sma(closes, 200);
+        popupCache.volMil = computeVolumeMilestones(rows);
+        popupCache.rows = rows;
+        popupCache.rsRatio = null;
+        popupCache.rsMax52 = null;
+        if (benchmarkCloses && benchmarkCloses.length > 260) {
+          const n = Math.min(closes.length, benchmarkCloses.length);
+          const ratios = new Array(n).fill(null);
+          for (let i = 0; i < n; i++) {
+            if (closes[i] && benchmarkCloses[i]) ratios[i] = closes[i] / benchmarkCloses[i];
+          }
+          const rsMax52 = new Array(n).fill(null);
+          for (let i = 0; i < n; i++) {
+            if (ratios[i] == null) continue;
+            let max = -Infinity;
+            const start = Math.max(0, i - 251);
+            for (let j = start; j <= i; j++) if (ratios[j] != null && ratios[j] > max) max = ratios[j];
+            rsMax52[i] = max;
+          }
+          popupCache.rsRatio = ratios;
+          popupCache.rsMax52 = rsMax52;
+        }
         lastBaseInfo = detectBase(rows, benchmarkCloses, benchmarkRows);
         renderChart();
         renderVCPInfo(lastBaseInfo);
