@@ -91,6 +91,29 @@
     return { basicPercent, weighted, bonus, contradictions, finalScore };
   }
 
+  // RS score: weighted 12-month price momentum (40% 3M, 20% each 6M/9M/12M)
+  function computeStockRS(rows) {
+    if (!rows || rows.length < 253) return null;
+    const i = rows.length - 1;
+    const c = rows[i].c, c3 = rows[i - 63].c, c6 = rows[i - 126].c,
+          c9 = rows[i - 189].c, c12 = rows[i - 252].c;
+    if (!c || !c3 || !c6 || !c9 || !c12) return null;
+    return 100 * (0.4 * (c / c3 - 1) + 0.2 * (c / c6 - 1) + 0.2 * (c / c9 - 1) + 0.2 * (c / c12 - 1));
+  }
+
+  // Rank scanned stocks by RS score -> RS Rating 1..99 (percentile)
+  function assignRsRatings() {
+    results.forEach(r => { r.rsRating = null; });
+    const val = r => (r.rsScore != null && isFinite(r.rsScore)) ? r.rsScore : r.rsDiff;
+    const valid = results.filter(r => !r.error && val(r) != null && isFinite(val(r)));
+    if (!valid.length) return;
+    valid.sort((a, b) => val(b) - val(a));
+    if (valid.length === 1) { valid[0].rsRating = 50; return; }
+    valid.forEach((r, i) => {
+      r.rsRating = Math.round(1 + (i / (valid.length - 1)) * 98);
+    });
+  }
+
   function setProgress(done, total, text) {
     const pct = total ? Math.round((done / total) * 100) : 0;
     const fill = $("scanProgressFill");
@@ -178,6 +201,7 @@
       const obj = JSON.parse(raw);
       if (obj && Array.isArray(obj.results)) {
         results = obj.results;
+        assignRsRatings();
         renderTable();
         const st = $("scanStatus");
         if (st) st.textContent = "Loaded saved scan from " + new Date(obj.ts).toLocaleString();
@@ -187,7 +211,7 @@
 
   function exportCSV() {
     const keyFn = SORT_KEYS[sortCol] || SORT_KEYS.final;
-    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Trend Template","Base","Delivery %","Bulk Deal","Institutional"]];
+    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Trend Template","Base","Delivery %","Bulk Deal","Institutional","RS Rating"]];
     results
       .filter(r => !r.error)
       .sort((a, b) => {
@@ -206,7 +230,8 @@
         r.ttCount + "/8", r.baseStatus,
         r.deliveryPct != null ? r.deliveryPct.toFixed(1) : "",
         r.bulkRecent ? (r.bulkSide || "YES") : "",
-        (r.instPass != null ? r.instPass : "") + "/" + (r.instAvailable != null ? r.instAvailable : 5)
+        (r.instPass != null ? r.instPass : "") + "/" + (r.instAvailable != null ? r.instAvailable : 5),
+        r.rsRating != null ? r.rsRating : ""
       ]));
     const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
@@ -274,6 +299,7 @@
             instAvailable: baseInfo.instAvailable != null ? baseInfo.instAvailable : 5,
             rsDiff: baseInfo.rsDiff != null ? baseInfo.rsDiff : null,
             rsAvailable: baseInfo.rsAvailable,
+            rsScore: computeStockRS(data.rows),
             ts: Date.now()
           });
           ok++;
@@ -297,17 +323,7 @@
     startBtn.disabled = false;
     stopBtn.disabled = true;
 
-    // Compute RS Rating (1-99) by ranking rsDiff across scanned universe
-    const rsValid = results.filter(r => r.rsAvailable && r.rsDiff != null);
-    if (rsValid.length > 1) {
-      rsValid.sort((a, b) => b.rsDiff - a.rsDiff);
-      rsValid.forEach((r, i) => {
-        r.rsRating = Math.round(1 + (i / (rsValid.length - 1)) * 98);
-      });
-    } else if (rsValid.length === 1) {
-      rsValid[0].rsRating = 50;
-    }
-    results.forEach(r => { if (r.rsRating == null) r.rsRating = null; });
+    assignRsRatings();
 
     setProgress(done, total, stopRequested ? `Stopped at ${done}/${total}` : `Scan complete: ${ok} loaded, ${fail} failed`);
     renderTable();
