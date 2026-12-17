@@ -25,7 +25,8 @@
     base:     r => (BASE_RANK[r.baseStatus] || 0),
     delivery: r => (r.deliveryPct != null ? r.deliveryPct : -1),
     bulk:     r => (r.bulkRecent ? 100 : 0),
-    inst:     r => (r.instPass != null ? r.instPass : -1)
+    inst:     r => (r.instPass != null ? r.instPass : -1),
+    rs:       r => (r.rsRating != null ? r.rsRating : -1)
   };
 
   let symbols = [];
@@ -146,8 +147,9 @@
         <td>${delCell}</td>
         <td>${bulkCell}</td>
         <td>${r.instPass != null ? r.instPass : "—"}/${r.instAvailable != null ? r.instAvailable : 5}</td>
+        <td>${r.rsRating != null ? r.rsRating : "—"}</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="10" style="text-align:center;color:#8a5b00;padding:18px;">No stocks match the current threshold (or scan hasn't started).</td></tr>`;
+    }).join("") || `<tr><td colspan="11" style="text-align:center;color:#8a5b00;padding:18px;">No stocks match the current threshold (or scan hasn't started).</td></tr>`;
 
     tbody.querySelectorAll("tr[data-sym]").forEach(tr => {
       tr.addEventListener("click", () => {
@@ -270,6 +272,8 @@
             bulkSide: (delInfo && delInfo.bulk && delInfo.bulk.side) ? delInfo.bulk.side : null,
             instPass: baseInfo.instPass != null ? baseInfo.instPass : 0,
             instAvailable: baseInfo.instAvailable != null ? baseInfo.instAvailable : 5,
+            rsDiff: baseInfo.rsDiff != null ? baseInfo.rsDiff : null,
+            rsAvailable: baseInfo.rsAvailable,
             ts: Date.now()
           });
           ok++;
@@ -292,6 +296,19 @@
     scanning = false;
     startBtn.disabled = false;
     stopBtn.disabled = true;
+
+    // Compute RS Rating (1-99) by ranking rsDiff across scanned universe
+    const rsValid = results.filter(r => r.rsAvailable && r.rsDiff != null);
+    if (rsValid.length > 1) {
+      rsValid.sort((a, b) => b.rsDiff - a.rsDiff);
+      rsValid.forEach((r, i) => {
+        r.rsRating = Math.round(1 + (i / (rsValid.length - 1)) * 98);
+      });
+    } else if (rsValid.length === 1) {
+      rsValid[0].rsRating = 50;
+    }
+    results.forEach(r => { if (r.rsRating == null) r.rsRating = null; });
+
     setProgress(done, total, stopRequested ? `Stopped at ${done}/${total}` : `Scan complete: ${ok} loaded, ${fail} failed`);
     renderTable();
     saveResults();
