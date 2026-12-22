@@ -588,6 +588,7 @@
   "use strict";
 
   const CUSTOM_PROXY = 'https://yahoo-proxy.momd-shakeel.workers.dev';
+  window.NSE_WORKER_URL = CUSTOM_PROXY;
   const PROXIES = [];
   if (CUSTOM_PROXY) PROXIES.push({ name: 'worker', fn: u => CUSTOM_PROXY + '?url=' + encodeURIComponent(u) });
   PROXIES.push(
@@ -2313,7 +2314,7 @@
 </script>
 <script src="dashboard.js"></script>
 <script src="scoring-ui.js"></script>
-<script src="fundamentals.js"></script>
+<script src="fundamentals.js?v=2"></script>
 <script src="scan.js?v=3"></script>
 </body>
 </html>

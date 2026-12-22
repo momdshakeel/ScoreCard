@@ -106,7 +106,7 @@
       $('fundSnapshot').hidden = true;
       if (!validSymbol(symbol)) { status('Enter a valid NSE symbol.'); return; }
       active = symbol;
-      const worker = typeof CUSTOM_PROXY !== 'undefined' ? CUSTOM_PROXY : '';
+      const worker = globalThis.NSE_WORKER_URL || '';
       if (!endpoint && !worker) {
         const imported = read('fund_snapshot_v1_' + symbol);
         if (imported) {
