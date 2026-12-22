@@ -1,3 +1,88 @@
+// Parse the tables used by Screener's company pages. No arbitrary URL is accepted.
+function textContent(html) {
+  return String(html).replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff)))
+    .replace(/\s+/g, ' ').trim();
+}
+function section(html, id, tag) {
+  const match = html.match(new RegExp('<' + tag + '\\b[^>]*\\bid=["\']' + id + '["\'][^>]*>([\\s\\S]*?)<\\/' + tag + '>', 'i'));
+  return match ? match[1] : '';
+}
+function tableRows(html) {
+  const rows = [];
+  for (const row of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+    const cells = [...row[1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map(c => textContent(c[1]));
+    if (cells.length) rows.push(cells);
+  }
+  return rows;
+}
+function numeric(value) {
+  const s = String(value ?? '').replace(/,/g, '').trim();
+  if (!/^[-+]?\d+(?:\.\d+)?\s*%?$/.test(s)) return null;
+  return Number.parseFloat(s);
+}
+export function parseScreener(html, symbol, statementType) {
+  const firstTable = s => (s.match(/<table\b[^>]*>[\s\S]*?<\/table>/i) || [''])[0];
+  const q = tableRows(firstTable(section(html, 'quarters', 'section')));
+  const a = tableRows(firstTable(section(html, 'profit-loss', 'section')));
+  const find = (rows, re) => rows.find(r => re.test(r[0].replace(/\s*\+\s*$/, '').trim())) || [];
+  const sales = find(q, /^(sales|revenue)$/i), eps = find(q, /^eps(?:\s+in\s+rs\.?)?$/i);
+  const annualEps = find(a, /^eps(?:\s+in\s+rs\.?)?$/i);
+  const months = {jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};
+  const quarterly = (q[0] || []).slice(1).map((label, i) => {
+    const m = label.match(/^([a-z]{3})\s*[' -]?\s*(\d{4}|\d{2})$/i);
+    if (!m || !months[m[1].toLowerCase()]) return null;
+    const year = m[2].length === 2 ? '20' + m[2] : m[2];
+    return {period:year + '-' + months[m[1].toLowerCase()], eps:numeric(eps[i+1]), sales:numeric(sales[i+1])};
+  }).filter(Boolean).sort((x,y) => y.period.localeCompare(x.period)).slice(0,9);
+  const annual = (a[0] || []).slice(1).map((label,i) => {
+    const m = label.match(/(?:^|\s)(20\d{2})(?:$|\s)/);
+    return m ? {year:Number(m[1]), eps:numeric(annualEps[i+1])} : null;
+  }).filter(Boolean).sort((x,y) => y.year-x.year).slice(0,8);
+  const top = section(html, 'top-ratios', 'ul');
+  const ratios = {pe:null, roe:null};
+  for (const li of top.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)) {
+    const name = (li[1].match(/<span\b[^>]*class=["']name["'][^>]*>([\s\S]*?)<\/span>/i) || [,''])[1];
+    const num = (li[1].match(/<span\b[^>]*class=["']number["'][^>]*>([\s\S]*?)<\/span>/i) || [,''])[1];
+    if (/^stock p\/e$/i.test(textContent(name))) ratios.pe = numeric(textContent(num));
+    if (/^roe$/i.test(textContent(name))) ratios.roe = numeric(textContent(num));
+  }
+  const growth = {};
+  const titles = {'Compounded Sales Growth':'sales','Compounded Profit Growth':'profit','Stock Price CAGR':'price','Return on Equity':'roe'};
+  const keys = {'10 Years':'10Y','5 Years':'5Y','3 Years':'3Y','1 Year':'1Y','TTM':'TTM','Last Year':'LastYear'};
+  for (const table of html.matchAll(/<table\b[^>]*>[\s\S]*?<\/table>/gi)) {
+    const rows = tableRows(table[0]), group = titles[rows[0]?.[0]];
+    if (!group) continue;
+    growth[group] = {};
+    for (const [label,value] of rows.slice(1)) {
+      const key = keys[label?.replace(/:$/, '')];
+      if (key) growth[group][key] = numeric(value);
+    }
+  }
+  const company = textContent((html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i) || [,''])[1]);
+  return {symbol, company, statementType, asOf:new Date().toISOString().slice(0,10), quarterly, annual, ratios, growth};
+}
+const json = (data, status = 200) => new Response(JSON.stringify(data), {
+  status, headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}
+});
+async function fetchFundamentals(symbol) {
+  if (!/^[A-Z0-9][A-Z0-9&.-]{0,19}$/.test(symbol) || symbol.includes('..'))
+    return json({error:'Invalid NSE symbol'},400);
+  for (const [suffix, type] of [['consolidated/','Consolidated'],['','Standalone']]) {
+    const target = 'https://www.screener.in/company/' + encodeURIComponent(symbol) + '/' + suffix;
+    try {
+      const response = await fetch(target, {redirect:'error', signal:AbortSignal.timeout(10000),
+        headers:{'User-Agent':'Mozilla/5.0','Accept':'text/html'}});
+      if (!response.ok) continue;
+      const data = parseScreener(await response.text(), symbol, type);
+      if (data.quarterly.some(q => q.eps !== null || q.sales !== null) ||
+          data.annual.some(a => a.eps !== null) || data.ratios.pe !== null || data.ratios.roe !== null)
+        return json(data);
+    } catch { /* Try standalone if consolidated is unavailable. */ }
+  }
+  return json({error:'Screener data unavailable for this symbol'},502);
+}
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -13,6 +98,10 @@ export default {
       });
     }
 
+    if (request.method !== 'GET') return json({error:'Method not allowed'},405);
+    if (url.searchParams.has('fundamentals')) {
+      return fetchFundamentals((url.searchParams.get('fundamentals') || '').trim().toUpperCase());
+    }
     if (url.searchParams.get('health') === '1') {
       return new Response(JSON.stringify({
         ok: true,

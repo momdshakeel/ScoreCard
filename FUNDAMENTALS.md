@@ -3,9 +3,30 @@
 Open **Price Chart → Fundamentals**. The snapshot follows the selected stock.
 You can also open the Fundamentals tab and enter a symbol.
 
-## Connect an authorized feed
+## Automatic Screener data
 
-Under **Data source settings**, enter an HTTPS endpoint you are authorized to
+Deploy the updated `worker.js` to the Cloudflare Worker already configured as
+`CUSTOM_PROXY` in `index.html`. Open the Worker in Cloudflare, choose
+**Edit code**, replace its contents with the complete local `worker.js`, then
+**Deploy**. The existing Yahoo routes remain available.
+
+Check `https://YOUR-WORKER.workers.dev/?fundamentals=SAILIFE` in a browser.
+It should return JSON with quarterly, annual, ratios and growth fields.
+Then publish the updated dashboard files, including `index.html` and
+`fundamentals.js`. Open **Price Chart → Fundamentals** after analyzing a stock.
+The Worker requests consolidated results first and tries standalone if needed.
+The displayed source identifies the statement type. Data is fetched on demand
+and may be unavailable if Screener blocks requests or changes its page layout.
+The displayed date is the fetch date, not the filing date.
+
+The parser follows the supplied Python implementation. The Worker accepts only
+a validated symbol and constructs the Screener URL itself. Review
+[Screener's terms](https://www.screener.in/guides/terms/) and obtain any
+permissions required for your intended use, especially public redistribution.
+
+## Optional custom feed
+
+Under **Data source settings**, optionally enter an HTTPS endpoint you are authorized to
 use. The browser sends a GET request with `?symbol=SAILIFE`. The endpoint must
 permit your site's origin through CORS and return JSON in the format below.
 Keep API keys on your own backend. Do not put credentials in the URL.
@@ -42,13 +63,6 @@ Use **Import JSON** in Data source settings to load a file you have permission
 to use. Imported snapshots are saved in this browser's local storage.
 With no endpoint configured, loading a symbol uses its imported snapshot.
 
-## Screener
-
 The **Open on Screener** link opens the company's public page in a new tab.
-Screener's published service license restricts copying and public display,
-and its help page says it does not provide APIs. This project does not
-automatically scrape or republish Screener pages. Use an authorized feed
-or obtain permission and implement an approved integration.
-
-- [Screener terms](https://www.screener.in/guides/terms/)
-- [Screener API and export guidance](https://support.screener.in/article/28-export-screen-results)
+If no Worker or custom endpoint is configured, loading a symbol can use its
+imported snapshot.

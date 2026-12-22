@@ -481,13 +481,13 @@
       <div id="fundGrowth" class="fund-growth"></div>
     </div>
     <details class="setup-method" id="fundSettings"><summary>Data source settings</summary>
-      <p>Connect an authorized JSON fundamentals endpoint or import a snapshot you have permission to use.</p>
+      <p>Fundamentals load from Screener.in through your Cloudflare Worker. Deploy the updated <code>worker.js</code> to enable this feature. An optional JSON feed or import can also be used.</p>
       <div class="fund-toolbar">
         <label>Endpoint URL <input id="fundEndpoint" type="url" placeholder="https://your-api.example/fundamentals" /></label>
         <button id="fundSaveEndpoint" class="dash-button" type="button">Save source</button>
         <label>Import JSON <input id="fundImport" type="file" accept=".json,application/json" /></label>
       </div>
-      <p>Endpoint receives a <code>symbol</code> query parameter. See <code>FUNDAMENTALS.md</code> for the response format. Do not put API keys in the URL.</p>
+      <p>Leave the endpoint blank to use the Worker. A custom endpoint receives a <code>symbol</code> query parameter. See <code>FUNDAMENTALS.md</code> for the response format.</p>
     </details>
   </div>
 

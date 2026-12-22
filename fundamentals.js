@@ -32,6 +32,7 @@
     if (!quarterly.length && !annual.length && !Object.values(input.ratios || {}).some(v => number(v) != null))
       throw new Error('Snapshot has no quarterly, annual or ratio data.');
     return {symbol, company:String(input.company || symbol).slice(0,120),
+      statementType:['Consolidated','Standalone'].includes(input.statementType) ? input.statementType : '',
       asOf:String(input.asOf || '').slice(0,40), quarterly, annual, growth,
       ratios:{pe:number(input.ratios?.pe), roe:number(input.ratios?.roe)}};
   }
@@ -68,7 +69,7 @@
     }
     function render(data, source) {
       $('fundCompany').textContent = data.company + ' · ' + data.symbol;
-      $('fundSource').textContent = source + (data.asOf ? ' · ' + data.asOf : '');
+      $('fundSource').textContent = source + (data.statementType ? ' · ' + data.statementType : '') + (data.asOf ? ' · ' + data.asOf : '');
       for (const id of ['fundQuarterly','fundAnnual','fundMetrics','fundGrowth']) $(id).replaceChildren();
       const periods = new Map(data.quarterly.map(r => [r.period,r]));
       for (const q of data.quarterly) {
@@ -105,7 +106,8 @@
       $('fundSnapshot').hidden = true;
       if (!validSymbol(symbol)) { status('Enter a valid NSE symbol.'); return; }
       active = symbol;
-      if (!endpoint) {
+      const worker = typeof CUSTOM_PROXY !== 'undefined' ? CUSTOM_PROXY : '';
+      if (!endpoint && !worker) {
         const imported = read('fund_snapshot_v1_' + symbol);
         if (imported) {
           try { render(normalize(imported,symbol),'Imported snapshot'); return; } catch {}
@@ -118,14 +120,15 @@
       const timer = setTimeout(() => currentController.abort(),15000);
       status('Loading ' + symbol + '…');
       try {
-        const url = new URL(endpoint); url.searchParams.set('symbol',symbol);
+        const url = new URL(endpoint || worker);
+        url.searchParams.set(endpoint ? 'symbol' : 'fundamentals',symbol);
         if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid HTTPS endpoint');
         const response = await fetch(url, {signal:currentController.signal, credentials:'omit', redirect:'error'});
         if (!response.ok) throw new Error('Feed returned HTTP ' + response.status);
         const data = normalize(await response.json(),symbol);
-        if (id === request) render(data,url.hostname);
+        if (id === request) render(data,endpoint ? url.hostname : 'Screener.in');
       } catch (e) {
-        if (id === request) status('Could not load the feed. ' + e.message + '. Check the endpoint and CORS settings.');
+        if (id === request) status('Could not load fundamentals. ' + e.message + '. Check the deployed Worker or open Screener directly.');
       } finally { clearTimeout(timer); }
     }
     $('fundSymbol').addEventListener('input', () => {
