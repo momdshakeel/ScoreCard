@@ -184,7 +184,7 @@
   #chartPopup .pp-badge.hvy { background:#2962FF; color:#fff; }
   #chartPopup .pp-badge.hvq { background:#00B0FF; color:#fff; }
 </style>
-<link rel="stylesheet" href="dashboard.css?v=3" />
+<link rel="stylesheet" href="dashboard.css?v=4" />
 </head>
 <body>
 <div class="container" id="app">
@@ -382,13 +382,18 @@
 
     <div class="chart-controls">
       <button id="openFundamentals" class="tf-btn" type="button" aria-haspopup="dialog">Fundamentals</button>
-      <span class="tf-label">Timeframe:</span>
+      <span class="tf-label">Range:</span>
       <button class="tf-btn active" data-years="5">5Y</button>
       <button class="tf-btn" data-years="3">3Y</button>
       <button class="tf-btn" data-years="2">2Y</button>
       <button class="tf-btn" data-years="1">1Y</button>
+      <span class="tf-label">Interval:</span>
+      <button class="tf-btn active" data-interval="D" aria-pressed="true" aria-label="Daily" title="Daily">D</button>
+      <button class="tf-btn" data-interval="W" aria-pressed="false" aria-label="Weekly" title="Weekly">W</button>
+      <button class="tf-btn" data-interval="M" aria-pressed="false" aria-label="Monthly" title="Monthly">M</button>
       <span class="chart-symbol" id="chartSymbol">—</span>
     </div>
+    <p id="intervalNote" class="scan-note" hidden>Indicators use the selected interval. Longer averages require enough bars. Base and VCP signals use daily data.</p>
 
     <div class="chart-controls">
       <span class="tf-label">Chart type:</span>
@@ -571,6 +576,7 @@
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script src="patterns.js?v=1"></script>
 <script src="scoring.js?v=1"></script>
+<script src="chart-timeframes.js?v=1"></script>
 
 <script>
 (function () {
@@ -795,9 +801,11 @@
 
   /* VOLUME MILESTONES */
   let volMilCacheRows = null, volMilCache = null;
-  function computeVolumeMilestones(rows) {
+  function computeVolumeMilestones(rows, interval = 'D') {
     if (volMilCacheRows === rows) return volMilCache;
     const n = rows.length;
+    const yearBars = {D:252,W:52,M:12}[interval] || 252;
+    const quarterBars = {D:63,W:13,M:3}[interval] || 63;
     const vols = rows.map(r => r.v || 0);
     const ma50 = sma(vols, 50);
     const hve = new Array(n).fill(false);
@@ -809,13 +817,13 @@
       if (i > 0 && v > maxEver) hve[i] = true;
       if (v > maxEver) maxEver = v;
       let hiY = -Infinity;
-      const startY = Math.max(0, i - 251);
+      const startY = Math.max(0, i - yearBars + 1);
       for (let j = startY; j <= i; j++) if (vols[j] > hiY) hiY = vols[j];
       let hiQ = -Infinity;
-      const startQ = Math.max(0, i - 62);
+      const startQ = Math.max(0, i - quarterBars + 1);
       for (let j = startQ; j <= i; j++) if (vols[j] > hiQ) hiQ = vols[j];
-      if (!hve[i] && i >= 63 && v === hiY) hvy[i] = true;
-      if (!hve[i] && !hvy[i] && i >= 20 && v === hiQ) hvq[i] = true;
+      if (!hve[i] && i >= Math.min(63,yearBars) && v === hiY) hvy[i] = true;
+      if (!hve[i] && !hvy[i] && i >= Math.min(20,quarterBars) && v === hiQ) hvq[i] = true;
     }
     volMilCacheRows = rows;
     volMilCache = { ma50, hve, hvy, hvq };
@@ -1133,6 +1141,8 @@
   let lastRows = null, lastSeries = null;
   let chartSymbol = '', chartYears = 5;
   let chartType = 'hlc';
+  let chartInterval = 'D', viewRows = null, viewSeries = null, viewCache = null;
+  let viewSource = null, viewInterval = '', viewIndex = [];
   let vcpSeries = [];
   let lastBaseInfo = null;
   let lastPatterns = null, patternSeries = null;
@@ -1239,10 +1249,37 @@
     if (subChart && subChartContainer.clientWidth > 0) subChart.applyOptions({ width: subChartContainer.clientWidth });
   }
 
+  function prepareChartView() {
+    if (!lastRows || !lastSeries || (viewSource === lastRows && viewInterval === chartInterval)) return;
+    const grouped = window.ChartTimeframes.aggregate(lastRows, chartInterval);
+    viewRows = grouped.rows;
+    viewIndex = grouped.indexToBar;
+    viewSource = lastRows;
+    viewInterval = chartInterval;
+    if (chartInterval === 'D') {
+      viewSeries = lastSeries;
+      viewCache = popupCache;
+      return;
+    }
+    const closes = viewRows.map(r => r.c);
+    viewSeries = {ema10:ema(closes,10), ema20:ema(closes,20), ema50:ema(closes,50),
+      ema200:ema(closes,200), atr:atr(viewRows,14), rsi:rsi(closes,14), mfi:mfi(viewRows,14),
+      ...macdCalc(closes)};
+    const sample = arr => arr ? grouped.endIndices.map(i => arr[i]) : null;
+    viewCache = {rows:viewRows, ema10:viewSeries.ema10, ema20:viewSeries.ema20,
+      ema50:viewSeries.ema50, ema200:viewSeries.ema200, sma150:sma(closes,150), sma200:sma(closes,200),
+      rsRatio:sample(popupCache.rsRatio), rsMax52:sample(popupCache.rsMax52),
+      volMil:computeVolumeMilestones(viewRows,chartInterval)};
+  }
+  function viewTimeForDailyIndex(i) {
+    const bar = viewRows?.[viewIndex[i]];
+    return bar ? Math.floor(bar.t / 1000) : null;
+  }
+
   function buildLineData(arr, cutoff) {
     const out = [];
-    for (let i = 0; i < lastRows.length; i++) {
-      const r = lastRows[i];
+    for (let i = 0; i < viewRows.length; i++) {
+      const r = viewRows[i];
       if (r.t < cutoff) continue;
       const v = arr[i];
       if (v == null || !isFinite(v)) continue;
@@ -1252,8 +1289,8 @@
   }
   function buildATRBand(ema50, atrArr, cutoff, mult) {
     const out = [];
-    for (let i = 0; i < lastRows.length; i++) {
-      const r = lastRows[i];
+    for (let i = 0; i < viewRows.length; i++) {
+      const r = viewRows[i];
       if (r.t < cutoff) continue;
       const e = ema50[i], a = atrArr[i];
       if (e == null || a == null) continue;
@@ -1263,8 +1300,8 @@
   }
   function buildVolumeData(cutoff, m) {
     const out = [];
-    for (let i = 0; i < lastRows.length; i++) {
-      const r = lastRows[i];
+    for (let i = 0; i < viewRows.length; i++) {
+      const r = viewRows[i];
       if (r.t < cutoff) continue;
       out.push({ time: Math.floor(r.t / 1000), value: r.v || 0, color: volumeBarColor(r, i, m) });
     }
@@ -1272,8 +1309,8 @@
   }
   function buildVolMaData(cutoff, m) {
     const out = [];
-    for (let i = 0; i < lastRows.length; i++) {
-      const r = lastRows[i];
+    for (let i = 0; i < viewRows.length; i++) {
+      const r = viewRows[i];
       if (r.t < cutoff) continue;
       const v = m.ma50[i];
       if (v == null || !isFinite(v)) continue;
@@ -1283,8 +1320,8 @@
   }
   function buildVolumeMarkers(cutoff, m) {
     const out = [];
-    for (let i = 0; i < lastRows.length; i++) {
-      const r = lastRows[i];
+    for (let i = 0; i < viewRows.length; i++) {
+      const r = viewRows[i];
       if (r.t < cutoff) continue;
       const t = Math.floor(r.t / 1000);
       if (m.hve[i]) out.push({ time: t, position: 'aboveBar', color: '#000000', shape: 'square', text: 'HVE' });
@@ -1295,11 +1332,11 @@
   }
   function buildCrossMarkers(cutoff) {
     const markers = [];
-    for (let i = 1; i < lastRows.length; i++) {
-      const r = lastRows[i];
+    for (let i = 1; i < viewRows.length; i++) {
+      const r = viewRows[i];
       if (r.t < cutoff) continue;
-      const e10 = lastSeries.ema10[i], e20 = lastSeries.ema20[i];
-      const p10 = lastSeries.ema10[i - 1], p20 = lastSeries.ema20[i - 1];
+      const e10 = viewSeries.ema10[i], e20 = viewSeries.ema20[i];
+      const p10 = viewSeries.ema10[i - 1], p20 = viewSeries.ema20[i - 1];
       if (e10 == null || e20 == null || p10 == null || p20 == null) continue;
       const time = Math.floor(r.t / 1000);
       if (e10 > e20 && p10 <= p20) markers.push({ time, position: 'belowBar', color: '#26a69a', shape: 'arrowUp', text: 'GC' });
@@ -1309,10 +1346,10 @@
   }
   function buildMacdHist(cutoff) {
     const out = [];
-    for (let i = 0; i < lastRows.length; i++) {
-      const r = lastRows[i];
+    for (let i = 0; i < viewRows.length; i++) {
+      const r = viewRows[i];
       if (r.t < cutoff) continue;
-      const v = lastSeries.hist[i];
+      const v = viewSeries.hist[i];
       if (v == null || !isFinite(v)) continue;
       out.push({ time: Math.floor(r.t / 1000), value: v, color: v >= 0 ? 'rgba(38,166,154,0.6)' : 'rgba(239,83,80,0.6)' });
     }
@@ -1328,14 +1365,14 @@
   }
   function updateVolLegend(m, cutoff) {
     if (!volLegendEl) return;
-    if (!lastRows) { volLegendEl.innerHTML = ''; return; }
+    if (!viewRows) { volLegendEl.innerHTML = ''; return; }
     if (!document.getElementById('ovVol').checked) {
       volLegendEl.innerHTML = '<span style="color:#8aa0bd;">Volume overlay is off.</span>';
       return;
     }
     let cH = 0, cY = 0, cQ = 0, lastH = null, lastY = null, lastQ = null;
-    for (let i = 0; i < lastRows.length; i++) {
-      const r = lastRows[i];
+    for (let i = 0; i < viewRows.length; i++) {
+      const r = viewRows[i];
       if (r.t < cutoff) continue;
       if (m.hve[i]) { cH++; lastH = r.t; }
       else if (m.hvy[i]) { cY++; lastY = r.t; }
@@ -1371,40 +1408,40 @@
   function onCrosshairMove(param) {
     const popup = document.getElementById('chartPopup');
     if (!popup) return;
-    if (!param || param.time == null || !param.point || !lastRows || !popupCache.rows) {
+    if (!param || param.time == null || !param.point || !viewRows || !viewCache.rows) {
       popup.style.display = 'none';
       return;
     }
     const t = param.time;
     let idx = -1;
-    for (let i = lastRows.length - 1; i >= 0; i--) {
-      if (Math.floor(lastRows[i].t / 1000) === t) { idx = i; break; }
+    for (let i = viewRows.length - 1; i >= 0; i--) {
+      if (Math.floor(viewRows[i].t / 1000) === t) { idx = i; break; }
     }
     if (idx < 0) { popup.style.display = 'none'; return; }
-    const r = lastRows[idx];
+    const r = viewRows[idx];
     const rows = [];
 
-    if (document.getElementById('ovEMA10').checked && popupCache.ema10 && popupCache.ema10[idx] != null)
-      rows.push(popupRowHTML('EMA 10', popupCache.ema10[idx].toFixed(2), '#00bcd4'));
-    if (document.getElementById('ovEMA20').checked && popupCache.ema20 && popupCache.ema20[idx] != null)
-      rows.push(popupRowHTML('EMA 20', popupCache.ema20[idx].toFixed(2), '#e91e63'));
-    if (document.getElementById('ovEMA50').checked && popupCache.ema50 && popupCache.ema50[idx] != null)
-      rows.push(popupRowHTML('EMA 50', popupCache.ema50[idx].toFixed(2), '#2962ff'));
-    if (document.getElementById('ovEMA200').checked && popupCache.ema200 && popupCache.ema200[idx] != null)
-      rows.push(popupRowHTML('EMA 200', popupCache.ema200[idx].toFixed(2), '#ff9800'));
-    if (document.getElementById('ovSMA150').checked && popupCache.sma150 && popupCache.sma150[idx] != null)
-      rows.push(popupRowHTML('SMA 150', popupCache.sma150[idx].toFixed(2), '#ffd54f'));
-    if (document.getElementById('ovSMA200').checked && popupCache.sma200 && popupCache.sma200[idx] != null)
-      rows.push(popupRowHTML('SMA 200', popupCache.sma200[idx].toFixed(2), '#e57373'));
-    if (document.getElementById('ovRS').checked && popupCache.rsRatio && popupCache.rsRatio[idx] != null) {
-      const ratio = popupCache.rsRatio[idx];
-      const max = popupCache.rsMax52 ? popupCache.rsMax52[idx] : null;
+    if (document.getElementById('ovEMA10').checked && viewCache.ema10 && viewCache.ema10[idx] != null)
+      rows.push(popupRowHTML('EMA 10', viewCache.ema10[idx].toFixed(2), '#00bcd4'));
+    if (document.getElementById('ovEMA20').checked && viewCache.ema20 && viewCache.ema20[idx] != null)
+      rows.push(popupRowHTML('EMA 20', viewCache.ema20[idx].toFixed(2), '#e91e63'));
+    if (document.getElementById('ovEMA50').checked && viewCache.ema50 && viewCache.ema50[idx] != null)
+      rows.push(popupRowHTML('EMA 50', viewCache.ema50[idx].toFixed(2), '#2962ff'));
+    if (document.getElementById('ovEMA200').checked && viewCache.ema200 && viewCache.ema200[idx] != null)
+      rows.push(popupRowHTML('EMA 200', viewCache.ema200[idx].toFixed(2), '#ff9800'));
+    if (document.getElementById('ovSMA150').checked && viewCache.sma150 && viewCache.sma150[idx] != null)
+      rows.push(popupRowHTML('SMA 150', viewCache.sma150[idx].toFixed(2), '#ffd54f'));
+    if (document.getElementById('ovSMA200').checked && viewCache.sma200 && viewCache.sma200[idx] != null)
+      rows.push(popupRowHTML('SMA 200', viewCache.sma200[idx].toFixed(2), '#e57373'));
+    if (document.getElementById('ovRS').checked && viewCache.rsRatio && viewCache.rsRatio[idx] != null) {
+      const ratio = viewCache.rsRatio[idx];
+      const max = viewCache.rsMax52 ? viewCache.rsMax52[idx] : null;
       const atHi = max && ratio >= max * 0.999;
       const val = ratio.toFixed(4) + (atHi ? ' · 52W High ✓' : '');
       rows.push(popupRowHTML('RS vs NIFTY', val, '#9c27b0'));
     }
-    if (document.getElementById('ovVol').checked && popupCache.volMil) {
-      const vm = popupCache.volMil;
+    if (document.getElementById('ovVol').checked && viewCache.volMil) {
+      const vm = viewCache.volMil;
       let badge = null, color = '#cfd8dc';
       if (vm.hve[idx]) { badge = { cls: 'hve', text: 'HVE' }; color = r.c >= r.o ? '#00E676' : '#FF1744'; }
       else if (vm.hvy[idx]) { badge = { cls: 'hvy', text: 'HVY' }; color = r.c >= r.o ? '#2962FF' : '#D500F9'; }
@@ -1452,41 +1489,42 @@
 
   function renderChart() {
     if (!lastRows || !lastSeries) return;
+    prepareChartView();
     chartEmpty.style.display = 'none';
     chartContainer.style.display = 'block';
     ensureMainChart();
     if (!priceChart || !priceSeries) return;
-    chartSymbolEl.textContent = chartSymbol + ' · ' + chartYears + 'Y · ' +
+    chartSymbolEl.textContent = chartSymbol + ' · ' + chartYears + 'Y · ' + chartInterval + ' · ' +
       ({ hlc: 'HLC', ohlc: 'OHLC', candle: 'Candles', line: 'Line' }[chartType]);
     const cutoff = Date.now() - chartYears * 365.25 * 86400000;
     const priceData = [];
     const isLine = (chartType === 'line');
-    for (let i = 0; i < lastRows.length; i++) {
-      const r = lastRows[i];
+    for (let i = 0; i < viewRows.length; i++) {
+      const r = viewRows[i];
       if (r.t < cutoff) continue;
       const time = Math.floor(r.t / 1000);
       if (isLine) priceData.push({ time, value: r.c });
       else priceData.push({ time, open: r.o, high: r.h, low: r.l, close: r.c });
     }
     priceSeries.setData(priceData);
-    setIfChecked('ovEMA10',  ema10Series,  lastSeries.ema10,  cutoff);
-    setIfChecked('ovEMA20',  ema20Series,  lastSeries.ema20,  cutoff);
-    setIfChecked('ovEMA50',  ema50Series,  lastSeries.ema50,  cutoff);
-    setIfChecked('ovEMA200', ema200Series, lastSeries.ema200, cutoff);
-    if (document.getElementById('ovSMA150').checked && popupCache.sma150)
-      sma150Series.setData(buildLineData(popupCache.sma150, cutoff));
+    setIfChecked('ovEMA10',  ema10Series,  viewSeries.ema10,  cutoff);
+    setIfChecked('ovEMA20',  ema20Series,  viewSeries.ema20,  cutoff);
+    setIfChecked('ovEMA50',  ema50Series,  viewSeries.ema50,  cutoff);
+    setIfChecked('ovEMA200', ema200Series, viewSeries.ema200, cutoff);
+    if (document.getElementById('ovSMA150').checked && viewCache.sma150)
+      sma150Series.setData(buildLineData(viewCache.sma150, cutoff));
     else sma150Series.setData([]);
-    if (document.getElementById('ovSMA200').checked && popupCache.sma200)
-      sma200Series.setData(buildLineData(popupCache.sma200, cutoff));
+    if (document.getElementById('ovSMA200').checked && viewCache.sma200)
+      sma200Series.setData(buildLineData(viewCache.sma200, cutoff));
     else sma200Series.setData([]);
-    if (document.getElementById('ovRS').checked && popupCache.rsRatio)
-      rsSeries.setData(buildLineData(popupCache.rsRatio, cutoff));
+    if (document.getElementById('ovRS').checked && viewCache.rsRatio)
+      rsSeries.setData(buildLineData(viewCache.rsRatio, cutoff));
     else rsSeries.setData([]);
     if (document.getElementById('ovATR').checked) {
-      atrUpperSeries.setData(buildATRBand(lastSeries.ema50, lastSeries.atr, cutoff, +3));
-      atrLowerSeries.setData(buildATRBand(lastSeries.ema50, lastSeries.atr, cutoff, -3));
+      atrUpperSeries.setData(buildATRBand(viewSeries.ema50, viewSeries.atr, cutoff, +3));
+      atrLowerSeries.setData(buildATRBand(viewSeries.ema50, viewSeries.atr, cutoff, -3));
     } else { atrUpperSeries.setData([]); atrLowerSeries.setData([]); }
-    const volM = computeVolumeMilestones(lastRows);
+    const volM = computeVolumeMilestones(viewRows,chartInterval);
     if (document.getElementById('ovVol').checked) {
       volumeSeries.setData(buildVolumeData(cutoff, volM));
       volMaSeries.setData(buildVolMaData(cutoff, volM));
@@ -1504,12 +1542,12 @@
     const patternToggle = document.getElementById('ovPattern');
     if (patternToggle.checked && patternPivot && lastPatterns.vcp.contractions.length >= 2) {
       const last = lastPatterns.vcp.contractions.at(-1);
-      const start = Math.max(last.highIndex, lastRows.findIndex(r => r.t >= cutoff));
-      if (start < lastRows.length - 1) {
+      const start = Math.max(viewIndex[last.highIndex] ?? 0, viewRows.findIndex(r => r.t >= cutoff));
+      if (start < viewRows.length - 1) {
         patternSeries = priceChart.addLineSeries({color:'#b44bdb', lineWidth:2, lineStyle:2,
           priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false});
-        patternSeries.setData([{time:Math.floor(lastRows[start].t/1000), value:patternPivot},
-          {time:Math.floor(lastRows.at(-1).t/1000), value:patternPivot}]);
+        patternSeries.setData([{time:Math.floor(viewRows[start].t/1000), value:patternPivot},
+          {time:Math.floor(viewRows.at(-1).t/1000), value:patternPivot}]);
       }
     }
     if (document.getElementById('tab-chart').classList.contains('active')) {
@@ -1521,7 +1559,7 @@
 
   function renderSubChart(cutoff) {
     const sel = document.getElementById('subIndicator').value;
-    if (sel === 'none' || !lastRows || !lastSeries) {
+    if (sel === 'none' || !viewRows || !viewSeries) {
       if (subChart) { subChart.remove(); subChart = null; }
       subChartWrap.style.display = 'none';
       return;
@@ -1560,12 +1598,12 @@
       }
       syncTimeScales();
     }
-    if (sel === 'rsi') subChart._main.setData(buildLineData(lastSeries.rsi, cutoff));
-    else if (sel === 'mfi') subChart._main.setData(buildLineData(lastSeries.mfi, cutoff));
+    if (sel === 'rsi') subChart._main.setData(buildLineData(viewSeries.rsi, cutoff));
+    else if (sel === 'mfi') subChart._main.setData(buildLineData(viewSeries.mfi, cutoff));
     else if (sel === 'macd') {
       subChart._hist.setData(buildMacdHist(cutoff));
-      subChart._macd.setData(buildLineData(lastSeries.macd, cutoff));
-      subChart._signal.setData(buildLineData(lastSeries.signal, cutoff));
+      subChart._macd.setData(buildLineData(viewSeries.macd, cutoff));
+      subChart._signal.setData(buildLineData(viewSeries.signal, cutoff));
     }
     if (document.getElementById('tab-chart').classList.contains('active')) {
       subChart.applyOptions({ width: subChartContainer.clientWidth });
@@ -1600,6 +1638,17 @@
       renderChart();
     });
   });
+  document.querySelectorAll('.tf-btn[data-interval]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tf-btn[data-interval]').forEach(b => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      chartInterval = btn.dataset.interval;
+      document.getElementById('intervalNote').hidden = chartInterval === 'D';
+      renderChart();
+    });
+  });
   document.querySelectorAll('.tf-btn[data-type]').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tf-btn[data-type]').forEach(b => b.classList.remove('active'));
@@ -1613,7 +1662,7 @@
     if (el) el.addEventListener('change', renderChart);
   });
   document.getElementById('subIndicator').addEventListener('change', () => {
-    if (!lastRows || !lastSeries) return;
+    if (!viewRows || !viewSeries) return;
     const cutoff = Date.now() - chartYears * 365.25 * 86400000;
     renderSubChart(cutoff);
   });
@@ -1794,8 +1843,9 @@
     }
     if (!box) return;
     if (lastRows[box.end].t < cutoff) return;
-    const startTime = Math.floor(lastRows[Math.max(0, box.start)].t / 1000);
-    const endTime = Math.floor(lastRows[box.end].t / 1000);
+    const startTime = viewTimeForDailyIndex(Math.max(0, box.start));
+    const endTime = viewTimeForDailyIndex(box.end);
+    if (startTime == null || endTime == null || startTime === endTime) return;
     const mkLine = (value, color, width, style) => {
       const s = priceChart.addLineSeries({ color, lineWidth: width, lineStyle: style || 0,
         crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
@@ -1807,13 +1857,14 @@
     mkLine(box.buyPt, '#d81b60', 1, 2);
     if (baseInfo.lastBreakout && !baseInfo.active) {
       const boIdx = baseInfo.lastBreakout.bar;
-      const boTime = Math.floor(lastRows[boIdx].t / 1000);
+      const boTime = viewTimeForDailyIndex(boIdx);
       const zoneEndIdx = Math.min(boIdx + 15, lastRows.length - 1);
-      const zoneEndTime = Math.floor(lastRows[zoneEndIdx].t / 1000);
+      const zoneEndTime = viewTimeForDailyIndex(zoneEndIdx);
       const mkZone = (value) => {
         const s = priceChart.addLineSeries({ color: 'rgba(0,200,83,0.5)', lineWidth: 1, lineStyle: 0,
           crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
-        s.setData([{ time: boTime, value }, { time: zoneEndTime, value }]);
+        s.setData(boTime === zoneEndTime ? [{ time: boTime, value }] :
+          [{ time: boTime, value }, { time: zoneEndTime, value }]);
         vcpSeries.push(s);
       };
       mkZone(baseInfo.lastBreakout.buyPt * 1.05);
@@ -1827,18 +1878,18 @@
     const vcpToggle = document.getElementById('ovVCP');
     if (vcpToggle && vcpToggle.checked && lastBaseInfo && !lastBaseInfo.insufficient) {
       if (lastBaseInfo.lastBreakout && lastRows[lastBaseInfo.lastBreakout.bar].t >= cutoff) {
-        const boTime = Math.floor(lastRows[lastBaseInfo.lastBreakout.bar].t / 1000);
+        const boTime = viewTimeForDailyIndex(lastBaseInfo.lastBreakout.bar);
         markers.push({ time: boTime, position: 'belowBar',
           color: lastBaseInfo.lastBreakout.vol ? '#00c853' : '#9e9e9e',
           shape: 'arrowUp',
           text: lastBaseInfo.lastBreakout.vol ? 'BO' : 'weak' });
       }
       if (lastBaseInfo.active && lastBaseInfo.current && lastBaseInfo.current.nearPivot) {
-        const lastTime = Math.floor(lastRows[lastRows.length - 1].t / 1000);
+        const lastTime = viewTimeForDailyIndex(lastRows.length - 1);
         markers.push({ time: lastTime, position: 'aboveBar', color: '#ffc107', shape: 'circle', text: 'near' });
       }
     }
-    return markers;
+    return markers.sort((a,b) => a.time-b.time);
   }
 
   function instBadge(label, ok, available, extra) {
@@ -2304,7 +2355,7 @@
 </script>
 <script src="dashboard.js?v=2"></script>
 <script src="scoring-ui.js"></script>
-<script src="fundamentals.js?v=4"></script>
+<script src="fundamentals.js?v=5"></script>
 <script src="scan.js?v=4"></script>
 </body>
 </html>

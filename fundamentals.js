@@ -43,6 +43,12 @@
     return !Number.isFinite(value) || value === 0 ? 'fund-neutral' :
       value > 0 ? 'fund-positive' : 'fund-negative';
   }
+  function quarterLabel(period) {
+    const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period || '');
+    if (!match) return period || '—';
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return months[Number(match[2])-1] + '-' + match[1].slice(-2);
+  }
   function mount(doc) {
     const $ = id => doc.getElementById(id);
     if (!$('fundDialog')) return;
@@ -71,7 +77,7 @@
       for (const q of data.quarterly) {
         const prior = periods.get(String(Number(q.period.slice(0,4))-1) + q.period.slice(4));
         const epsGrowth = yoy(q.eps,prior?.eps), salesGrowth = yoy(q.sales,prior?.sales);
-        tableRow($('fundQuarterly'),[q.period,datum(q.eps),datum(epsGrowth,pct(epsGrowth)),
+        tableRow($('fundQuarterly'),[quarterLabel(q.period),datum(q.eps),datum(epsGrowth,pct(epsGrowth)),
           datum(q.sales),datum(salesGrowth,pct(salesGrowth))]);
       }
       data.annual.forEach(a => tableRow($('fundAnnual'),[a.year,datum(a.eps)]));
@@ -98,7 +104,7 @@
         $('fundGrowth').append(card);
       }
       $('fundSnapshot').hidden = false;
-      status('Snapshot loaded. Verify figures against the source filings.');
+      status('');
     }
     async function load(symbol) {
       const id = ++request;
@@ -146,5 +152,5 @@
       ++request; controller?.abort();
     });
   }
-  return {symbolOf, validSymbol, normalize, yoy, tone, mount};
+  return {symbolOf, validSymbol, normalize, yoy, tone, quarterLabel, mount};
 });
