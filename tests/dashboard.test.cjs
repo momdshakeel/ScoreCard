@@ -70,3 +70,17 @@ test('theme, watchlist and preset preferences persist', () => {
   assert.equal(preset.baseFilter, 'Base');
   assert.equal(preset.scanThreshold, '85');
 });
+
+test('pattern filters handle confirmed, ready and older saved scans', () => {
+  const {get,api} = setup();
+  const stock = {symbol:'TCS', patterns:{
+    volume:{status:'Strong Breakout'}, vcp:{ready:true,score:100}
+  }};
+  get('volumeFilter').value = 'confirmed';
+  get('vcpFilter').value = 'ready';
+  assert.equal(api.matches(stock), true);
+  assert.equal(api.matches({symbol:'TCS'}), false);
+  get('volumeFilter').value = '';
+  get('vcpFilter').value = '70';
+  assert.equal(api.matches({...stock,patterns:{vcp:{score:65}}}), false);
+});
