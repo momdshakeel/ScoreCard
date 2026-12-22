@@ -146,7 +146,7 @@
   }
   $('retryPreview').addEventListener('click', () => { if (selected) select(selected, lastResults, true); });
   function openAnalysis(sym) {
-    document.querySelector('.tab-btn[data-tab="basic"]').click();
+    document.querySelector('.tab-btn[data-tab="chart"]').click();
     $('symbolInput').value = sym;
     window.ScorecardApp.searchStock(sym);
   }
@@ -277,5 +277,5 @@
   syncTabs();
   window.addEventListener('resize', draw);
   theme(!!read('nse_theme', false));
-  window.ScanDashboard = {matches, toggleWatch, isWatched: s => watched.has(s), update, select, get selected() { return selected; }};
+  window.ScanDashboard = {matches, toggleWatch, isWatched: s => watched.has(s), update, select, openAnalysis, get selected() { return selected; }};
 })();

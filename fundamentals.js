@@ -41,19 +41,9 @@
   }
   function mount(doc) {
     const $ = id => doc.getElementById(id);
-    if (!$('fundLoad')) return;
-    const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
-    const write = (key,value) => { try { localStorage.setItem(key,JSON.stringify(value)); return true; } catch { return false; } };
+    if (!$('fundDialog')) return;
     let active = '', controller = null, request = 0;
-    let endpoint = read('fund_endpoint_v1') || '';
-    $('fundEndpoint').value = endpoint;
     const status = text => { $('fundStatus').textContent = text; };
-    function selection() {
-      const s = symbolOf($('fundSymbol').value);
-      $('fundScreenerLink').hidden = !validSymbol(s);
-      if (validSymbol(s)) $('fundScreenerLink').href = 'https://www.screener.in/company/' + encodeURIComponent(s) + '/consolidated/';
-      return s;
-    }
     const fmt = (n, suffix = '') => n == null ? '—' : n.toLocaleString('en-IN',{maximumFractionDigits:2}) + suffix;
     const pct = n => n == null ? '—' : (n > 0 ? '+' : '') + n.toFixed(1) + '%';
     function el(tag, text, cls) {
@@ -100,77 +90,51 @@
       $('fundSnapshot').hidden = false;
       status('Snapshot loaded. Verify figures against the source filings.');
     }
-    async function load() {
-      const symbol = selection(), id = ++request;
+    async function load(symbol) {
+      const id = ++request;
       controller?.abort(); controller = null;
       $('fundSnapshot').hidden = true;
       if (!validSymbol(symbol)) { status('Enter a valid NSE symbol.'); return; }
-      active = symbol;
+      $('fundScreenerLink').href = 'https://www.screener.in/company/' + encodeURIComponent(symbol) + '/consolidated/';
       const worker = globalThis.NSE_WORKER_URL || '';
-      if (!endpoint && !worker) {
-        const imported = read('fund_snapshot_v1_' + symbol);
-        if (imported) {
-          try { render(normalize(imported,symbol),'Imported snapshot'); return; } catch {}
-        }
-        status('Connect an authorized data feed or import JSON in Data source settings. You can also open Screener directly.');
-        $('fundSettings').open = true; return;
-      }
+      if (!worker) { status('The fundamentals Worker is not configured.'); return; }
       const currentController = new AbortController();
       controller = currentController;
-      const timer = setTimeout(() => currentController.abort(),15000);
+      const timer = setTimeout(() => currentController.abort(),25000);
       status('Loading ' + symbol + '…');
       try {
-        const url = new URL(endpoint || worker);
-        url.searchParams.set(endpoint ? 'symbol' : 'fundamentals',symbol);
+        const url = new URL(worker);
+        url.searchParams.set('fundamentals',symbol);
         if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid HTTPS endpoint');
         const response = await fetch(url, {signal:currentController.signal, credentials:'omit', redirect:'error'});
         if (!response.ok) throw new Error('Feed returned HTTP ' + response.status);
         const data = normalize(await response.json(),symbol);
-        if (id === request) render(data,endpoint ? url.hostname : 'Screener.in');
+        if (id === request) render(data,'Screener.in');
       } catch (e) {
         if (id === request) status('Could not load fundamentals. ' + e.message + '. Check the deployed Worker or open Screener directly.');
       } finally { clearTimeout(timer); }
     }
-    $('fundSymbol').addEventListener('input', () => {
-      ++request; controller?.abort(); selection(); $('fundSnapshot').hidden = true;
-    });
-    $('fundSymbol').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
-    $('fundLoad').addEventListener('click', load);
-    $('fundSaveEndpoint').addEventListener('click', () => {
-      const value = $('fundEndpoint').value.trim();
-      if (value) {
-        try {
-          const url = new URL(value);
-          if (url.protocol !== 'https:' || url.username || url.password) throw new Error();
-        } catch { status('Enter a valid HTTPS endpoint without credentials.'); return; }
-      }
-      endpoint = value; write('fund_endpoint_v1',endpoint);
-      status('Source saved. Select Load snapshot to continue.');
-    });
-    $('fundImport').addEventListener('change', async e => {
-      const file = e.target.files[0]; if (!file) return;
-      try {
-        if (file.size > 1000000) throw new Error('Snapshot exceeds 1 MB.');
-        const data = normalize(JSON.parse(await file.text()));
-        ++request; controller?.abort();
-        $('fundSymbol').value = data.symbol; selection();
-        const saved = write('fund_snapshot_v1_' + data.symbol,data);
-        render(data,saved ? 'Imported snapshot' : 'Imported for this session');
-      } catch (err) { status('Import failed. ' + err.message); }
-      e.target.value = '';
-    });
     doc.addEventListener('stock-analyzed', e => {
-      active = symbolOf(e.detail.symbol); $('fundSymbol').value = active; selection();
+      active = symbolOf(e.detail.symbol);
     });
+    doc.addEventListener('stock-loading', () => { active = ''; });
+    const dialog = $('fundDialog');
     $('openFundamentals').addEventListener('click', () => {
-      if (active) $('fundSymbol').value = active;
-      doc.querySelector('.tab-btn[data-tab="fundamentals"]').click();
+      if (!dialog.open) dialog.showModal();
+      $('fundScreenerLink').hidden = !validSymbol(active);
+      $('fundDialogTitle').textContent = active ? 'Fundamentals · ' + active : 'Fundamentals snapshot';
+      if (active) load(active);
+      else { $('fundSnapshot').hidden = true; status('Analyze a stock first to view its fundamentals.'); }
     });
-    doc.querySelector('.tab-btn[data-tab="fundamentals"]').addEventListener('click', () => {
-      if (active && !$('fundSymbol').value) $('fundSymbol').value = active;
-      load();
+    $('closeFundamentals').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', e => {
+      if (e.target !== dialog) return;
+      const r = dialog.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
     });
-    selection();
+    dialog.addEventListener('close', () => {
+      ++request; controller?.abort();
+    });
   }
   return {symbolOf, validSymbol, normalize, yoy, mount};
 });

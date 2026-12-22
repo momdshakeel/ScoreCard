@@ -178,3 +178,16 @@ html[data-theme="dark"] :is(#tab-basic,#tab-advanced) :is(p,span,div)[style*="co
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
 }
+.fund-dialog {
+  width:min(1050px,94vw); max-width:94vw; max-height:90vh; overflow:auto;
+  margin:auto; padding:20px; border:1px solid var(--line); border-radius:16px;
+  background:var(--panel); color:var(--ink); box-shadow:0 18px 60px #0005;
+}
+.fund-dialog::backdrop { background:rgba(15,23,42,.55); }
+.fund-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.fund-dialog-head h3 { margin:0; }
+.fund-dialog > .dash-button { display:inline-block; margin-top:12px; text-decoration:none; }
+.fund-dialog > .dash-button[hidden] { display:none; }
+.symbol-link { background:none; border:0; padding:0; color:var(--accent); font:inherit; font-weight:700; cursor:pointer; text-decoration:underline; }
+.symbol-link:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+@media (max-width:600px) { .fund-dialog { padding:12px; } }

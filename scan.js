@@ -162,7 +162,7 @@
         : `<span>—</span>`;
       return `<tr data-sym="${r.symbol}" class="${window.ScanDashboard.selected === r.symbol ? 'selected-result' : ''}">
         <td><button class="star-btn" type="button" aria-label="Toggle watchlist for ${r.symbol}" aria-pressed="${window.ScanDashboard.isWatched(r.symbol)}">${window.ScanDashboard.isWatched(r.symbol) ? '★' : '☆'}</button></td>
-        <td class="sym">${r.symbol}</td>
+        <td class="sym"><button class="symbol-link" type="button" aria-label="Open chart for ${r.symbol}">${r.symbol}</button></td>
         <td>₹${r.price != null ? r.price.toFixed(2) : "—"}</td>
         <td>${r.basicPercent}%</td>
         <td>${r.weighted}%</td>
@@ -190,6 +190,9 @@
       });
       tr.querySelector('.star-btn').addEventListener('click', e => {
         e.stopPropagation(); window.ScanDashboard.toggleWatch(tr.dataset.sym); renderTable();
+      });
+      tr.querySelector('.symbol-link').addEventListener('click', e => {
+        e.stopPropagation(); window.ScanDashboard.openAnalysis(tr.dataset.sym);
       });
       tr.addEventListener("click", () => {
         window.ScanDashboard.select(tr.dataset.sym, results); renderTable();
