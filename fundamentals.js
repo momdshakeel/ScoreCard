@@ -39,6 +39,10 @@
   function yoy(current, previous) {
     return current == null || previous == null || previous <= 0 ? null : 100 * (current / previous - 1);
   }
+  function tone(value) {
+    return !Number.isFinite(value) || value === 0 ? 'fund-neutral' :
+      value > 0 ? 'fund-positive' : 'fund-negative';
+  }
   function mount(doc) {
     const $ = id => doc.getElementById(id);
     if (!$('fundDialog')) return;
@@ -54,9 +58,11 @@
     }
     function tableRow(body, values) {
       const tr = el('tr');
-      values.forEach(value => tr.append(el('td',value)));
+      values.forEach(value => tr.append(typeof value === 'object' && value !== null
+        ? el('td',value.text,tone(value.number)) : el('td',value)));
       body.append(tr);
     }
+    const datum = (number, text = fmt(number)) => ({number,text});
     function render(data, source) {
       $('fundCompany').textContent = data.company + ' · ' + data.symbol;
       $('fundSource').textContent = source + (data.statementType ? ' · ' + data.statementType : '') + (data.asOf ? ' · ' + data.asOf : '');
@@ -64,14 +70,17 @@
       const periods = new Map(data.quarterly.map(r => [r.period,r]));
       for (const q of data.quarterly) {
         const prior = periods.get(String(Number(q.period.slice(0,4))-1) + q.period.slice(4));
-        tableRow($('fundQuarterly'),[q.period,fmt(q.eps),pct(yoy(q.eps,prior?.eps)),fmt(q.sales),pct(yoy(q.sales,prior?.sales))]);
+        const epsGrowth = yoy(q.eps,prior?.eps), salesGrowth = yoy(q.sales,prior?.sales);
+        tableRow($('fundQuarterly'),[q.period,datum(q.eps),datum(epsGrowth,pct(epsGrowth)),
+          datum(q.sales),datum(salesGrowth,pct(salesGrowth))]);
       }
-      data.annual.forEach(a => tableRow($('fundAnnual'),[a.year,fmt(a.eps)]));
+      data.annual.forEach(a => tableRow($('fundAnnual'),[a.year,datum(a.eps)]));
       const latest = data.annual[0], prior = latest && data.annual.find(a => a.year === latest.year-1);
-      for (const [label,value] of [['EPS growth',pct(yoy(latest?.eps,prior?.eps))],
-        ['P/E',fmt(data.ratios.pe)], ['Return on equity',fmt(data.ratios.roe,'%')]]) {
+      const epsGrowth = yoy(latest?.eps,prior?.eps);
+      for (const [label,value,display] of [['EPS growth',epsGrowth,pct(epsGrowth)],
+        ['P/E',data.ratios.pe,fmt(data.ratios.pe)], ['Return on equity',data.ratios.roe,fmt(data.ratios.roe,'%')]]) {
         const card = el('div',null,'fund-card');
-        card.append(el('span',label,'fund-label'),el('strong',value));
+        card.append(el('span',label,'fund-label'),el('strong',display,tone(value)));
         $('fundMetrics').append(card);
       }
       const titles = {sales:'Compounded sales growth',profit:'Compounded profit growth',
@@ -82,7 +91,8 @@
         periods.forEach(p => {
           const row = el('div',null,'fund-growth-row');
           const label = p.endsWith('Y') ? p.slice(0,-1) + (p === '1Y' ? ' Year' : ' Years') : p === 'LastYear' ? 'Last year' : p;
-          row.append(el('span',label),el('b',fmt(data.growth[key][p],'%')));
+          const value = data.growth[key][p];
+          row.append(el('span',label),el('b',fmt(value,'%'),tone(value)));
           card.append(row);
         });
         $('fundGrowth').append(card);
@@ -136,5 +146,5 @@
       ++request; controller?.abort();
     });
   }
-  return {symbolOf, validSymbol, normalize, yoy, mount};
+  return {symbolOf, validSymbol, normalize, yoy, tone, mount};
 });

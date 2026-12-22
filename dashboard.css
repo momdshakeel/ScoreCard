@@ -188,6 +188,10 @@ html[data-theme="dark"] :is(#tab-basic,#tab-advanced) :is(p,span,div)[style*="co
 .fund-dialog-head h3 { margin:0; }
 .fund-dialog > .dash-button { display:inline-block; margin-top:12px; text-decoration:none; }
 .fund-dialog > .dash-button[hidden] { display:none; }
+.fund-dialog .fund-positive { color:var(--green); font-weight:700; }
+.fund-dialog .fund-negative { color:#b42332; font-weight:700; }
+.fund-dialog .fund-neutral { color:var(--muted); }
+html[data-theme="dark"] .fund-dialog .fund-negative { color:#ff8994; }
 .symbol-link { background:none; border:0; padding:0; color:var(--accent); font:inherit; font-weight:700; cursor:pointer; text-decoration:underline; }
 .symbol-link:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 @media (max-width:600px) { .fund-dialog { padding:12px; } }
