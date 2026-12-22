@@ -23,6 +23,8 @@
     final:    r => (r.finalScore != null ? r.finalScore : -1),
     tt:       r => (r.ttCount != null ? r.ttCount : -1),
     base:     r => (BASE_RANK[r.baseStatus] || 0),
+    volume:   r => r.patterns?.volume?.score ?? -1,
+    vcp:      r => r.patterns?.vcp?.score ?? -1,
     delivery: r => (r.deliveryPct != null ? r.deliveryPct : -1),
     bulk:     r => (r.bulkRecent ? 100 : 0),
     inst:     r => (r.instPass != null ? r.instPass : -1)
@@ -114,6 +116,20 @@
     });
   }
 
+  function patternCell(pattern, kind) {
+    if (!pattern || pattern.score == null) return '<span class="pattern-cell">—</span>';
+    const labels = kind === 'volume'
+      ? {'Strong Breakout':'Strong', 'Confirmed Breakout':'Confirmed', 'Weak Breakout':'Weak',
+         'Failed Breakout':'Failed', 'No Breakout':'None'}
+      : {'VCP Ready':'Ready', 'Contracting':'Contracting', 'No VCP':'None'};
+    const tone = ['Strong Breakout','Confirmed Breakout','VCP Ready'].includes(pattern.status) ? 'pass'
+      : ['Weak Breakout','Contracting'].includes(pattern.status) ? 'caution'
+      : pattern.status === 'Failed Breakout' ? 'fail' : 'na';
+    const label = labels[pattern.status] || '—';
+    const score = Number.isFinite(pattern.score) ? pattern.score : '—';
+    return `<span class="pattern-cell"><b>${score}/100</b><small class="pattern-tag ${tone}">${label}</small></span>`;
+  }
+
   function renderTable() {
     if (!tbody) return;
     const focusedRow = document.activeElement && document.activeElement.closest('#scanTable tbody tr[data-sym]');
@@ -152,11 +168,13 @@
         <td>${r.ttCount}/8</td>
         <td>${r.baseStatus === 'Breakout' && r.breakoutAge != null && r.breakoutAge <= 5
           ? '<span class="inst-badge pass">Fresh BO</span>' : r.baseStatus}</td>
+        <td>${patternCell(r.patterns?.volume, 'volume')}</td>
+        <td>${patternCell(r.patterns?.vcp, 'vcp')}</td>
         <td>${delCell}</td>
         <td>${bulkCell}</td>
         <td>${r.instPass != null ? r.instPass : "—"}/${r.instAvailable != null ? r.instAvailable : 5}</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="11" style="text-align:center;padding:18px;">No stocks match the current filters.</td></tr>`;
+    }).join("") || `<tr><td colspan="13" style="text-align:center;padding:18px;">No stocks match the current filters.</td></tr>`;
 
     window.ScanDashboard.update(results, list);
 
@@ -204,7 +222,7 @@
 
   function exportCSV() {
     const keyFn = SORT_KEYS[sortCol] || SORT_KEYS.final;
-    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Trend Template","Base","Delivery %","Bulk Deal","Institutional"]];
+    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Trend Template","Base","Volume BO score","Volume BO status","RVOL","VCP score","VCP status","VCP pivot","VCP contractions %","Delivery %","Bulk Deal","Institutional"]];
     filteredResults()
       .sort((a, b) => {
         const ka = keyFn(a), kb = keyFn(b);
@@ -220,6 +238,10 @@
         r.price != null ? r.price.toFixed(2) : "",
         r.basicPercent, r.weighted, r.finalScore,
         r.ttCount + "/8", r.baseStatus,
+        r.patterns?.volume?.score ?? "", r.patterns?.volume?.status ?? "",
+        r.patterns?.volume?.rvol?.toFixed(2) ?? "", r.patterns?.vcp?.score ?? "",
+        r.patterns?.vcp?.status ?? "", r.patterns?.vcp?.pivot?.toFixed(2) ?? "",
+        r.patterns?.vcp?.contractions?.map(c => c.depth.toFixed(1)).join(" > ") ?? "",
         r.deliveryPct != null ? r.deliveryPct.toFixed(1) : "",
         r.bulkRecent ? (r.bulkSide || "YES") : "",
         (r.instPass != null ? r.instPass : "") + "/" + (r.instAvailable != null ? r.instAvailable : 5)
@@ -290,6 +312,7 @@
             symbol: sym,
             price: analysis.metrics.price,
             ...sc,
+            patterns: window.NSEPatterns.analyzePatterns(data.rows, baseInfo),
             conditions: app.checklistData.map(it => ({id: it.id, met: !!analysis.auto[it.id]})),
             ttCount: baseInfo.ttDetails ? baseInfo.ttDetails.count : 0,
             baseStatus: baseInfo.active ? "Base" : (baseInfo.lastBreakout ? (baseInfo.lastBreakout.vol ? "Breakout" : "Weak BO") : "—"),

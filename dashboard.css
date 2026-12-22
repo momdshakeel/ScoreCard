@@ -71,6 +71,14 @@ body { padding:clamp(8px,2vw,28px); color:var(--ink); }
 #previewStatus { margin:10px 0 4px; line-height:1.4; }
 #previewChart { width:100%; height:190px; display:block; }
 .preview-signal { display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-top:1px solid var(--line); font-size:.82rem; }
+.preview-signal strong { text-align:right; overflow-wrap:anywhere; }
+.pattern-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+.pattern-cards > div { border:1px solid var(--line); border-radius:8px; padding:12px; line-height:1.6; font-size:.85rem; color:var(--ink); }
+.pattern-cell { display:inline-flex; flex-direction:column; align-items:flex-start; gap:3px; }
+.pattern-tag { border-radius:8px; padding:1px 6px; font-size:.68rem; background:var(--soft); color:var(--muted); }
+.pattern-tag.pass { background:#d3ebd3; color:#0c481c; }
+.pattern-tag.caution { background:#fff3cd; color:#856404; }
+.pattern-tag.fail { background:#fbe2e2; color:#9e2c2c; }
 .overlay-details { border:1px solid var(--line); border-radius:8px; margin:0 0 10px; color:var(--muted); font-size:.85rem; }
 .overlay-details summary { cursor:pointer; font-weight:600; }
 .overlay-details .chart-controls { padding:8px; }

@@ -8,7 +8,7 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
   };
   const watched = new Set(read('nse_watchlist_v1', []));
-  const fields = ['resultSearch','baseFilter','deliveryFilter','trendFilter','watchOnly'];
+  const fields = ['resultSearch','baseFilter','deliveryFilter','trendFilter','volumeFilter','vcpFilter','watchOnly'];
   let selected = null, requestId = 0, previewRows = null, lastResults = [], lastSignalResult = null;
   const cache = new Map();
   const notify = () => document.dispatchEvent(new Event('scan-filters-changed'));
@@ -26,9 +26,14 @@
     const query = $('resultSearch').value.trim().toUpperCase();
     const base = $('baseFilter').value, delivery = $('deliveryFilter').value;
     const trend = $('trendFilter').value;
+    const volume = $('volumeFilter').value, vcp = $('vcpFilter').value;
+    const vp = r.patterns?.volume, cp = r.patterns?.vcp;
+    const volumeOK = !volume || (volume === 'confirmed'
+      ? ['Confirmed Breakout','Strong Breakout'].includes(vp?.status) : vp?.status === volume);
+    const vcpOK = !vcp || (vcp === 'ready' ? !!cp?.ready : cp?.score != null && cp.score >= Number(vcp));
     return (!query || r.symbol.includes(query)) && (!base || r.baseStatus === base)
       && (!delivery || (delivery === 'missing' ? r.deliveryPct == null : r.deliveryPct != null && r.deliveryPct >= Number(delivery)))
-      && (!trend || r.ttCount >= Number(trend)) && (!$('watchOnly').checked || watched.has(r.symbol));
+      && (!trend || r.ttCount >= Number(trend)) && volumeOK && vcpOK && (!$('watchOnly').checked || watched.has(r.symbol));
   }
   function toggleWatch(sym) {
     if (watched.has(sym)) watched.delete(sym); else watched.add(sym);
@@ -58,6 +63,11 @@
     $('previewSignals').innerHTML = [
       ['Final score', r.finalScore + '%'], ['Trend Template', r.ttCount + '/8'],
       ['Base', r.baseStatus], ['Delivery', r.deliveryPct == null ? 'Unavailable' : r.deliveryPct.toFixed(1) + '%'],
+      ['Volume breakout', r.patterns?.volume ? r.patterns.volume.status + ' · ' + (r.patterns.volume.score ?? '—') + '/100' : 'Rescan required'],
+      ['RVOL', r.patterns?.volume?.rvol == null ? '—' : r.patterns.volume.rvol.toFixed(2) + 'x'],
+      ['VCP', r.patterns?.vcp ? r.patterns.vcp.status + ' · ' + (r.patterns.vcp.score ?? '—') + '/100' : 'Rescan required'],
+      ['VCP contractions', r.patterns?.vcp?.contractions?.map(c => c.depth.toFixed(1) + '%').join(' → ') || '—'],
+      ['VCP pivot', r.patterns?.vcp?.pivot == null ? '—' : '₹' + r.patterns.vcp.pivot.toFixed(2)],
       ['Institutional', r.instPass + '/' + r.instAvailable], ['Bulk deal', r.bulkRecent ? (r.bulkSide || 'Yes') : '—'],
       ['Delivery data date', r.deliveryTradeDate || 'Unknown'],
       ['Scanned', r.ts ? new Date(r.ts).toLocaleString() : 'Unknown']
@@ -180,7 +190,8 @@
   });
   const presets = {
     breakout: {baseFilter:'Breakout'}, base: {baseFilter:'Base'},
-    delivery: {deliveryFilter:'70'}, watch: {watchOnly:true}
+    delivery: {deliveryFilter:'70'}, watch: {watchOnly:true},
+    volume: {volumeFilter:'confirmed'}, vcp: {vcpFilter:'ready'}
   };
   const saved = read('nse_filter_presets_v1', {});
   function snapshot() {

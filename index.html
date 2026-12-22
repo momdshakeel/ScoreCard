@@ -383,6 +383,7 @@
       <label class="ov-toggle"><input type="checkbox" id="ovVol" checked>📊 Volume (HVE/HVY/HVQ)</label>
       <label class="ov-toggle"><input type="checkbox" id="ovCross">🎯 Cross Markers</label>
       <label class="ov-toggle"><input type="checkbox" id="ovVCP" checked>📦 Base / Pivot</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovPattern" checked> VCP pivot</label>
     </div>
 
     <div class="chart-controls">
@@ -426,6 +427,7 @@
       <h4><i class="fas fa-layer-group" style="color:#1a6ed8;"></i> Minervini Trend Template + Base / Pivot / Breakout</h4>
       <div id="vcpContent"></div>
     </div>
+    <div id="patternInfo" class="vcp-info" hidden></div>
   </div>
 
   <div id="tab-scan" class="tab-content">
@@ -455,7 +457,9 @@
       <label>Base <select id="baseFilter"><option value="">All</option><option>Breakout</option><option>Base</option><option>Weak BO</option><option>—</option></select></label>
       <label>Delivery <select id="deliveryFilter"><option value="">Any</option><option value="50">≥ 50%</option><option value="70">≥ 70%</option><option value="missing">Unavailable</option></select></label>
       <label>Trend <select id="trendFilter"><option value="">Any</option><option value="8">8/8</option><option value="7">≥ 7/8</option></select></label>
-      <label>Preset <select id="filterPreset"><option value="">Custom</option><option value="breakout">Breakouts</option><option value="base">Bases</option><option value="delivery">High delivery</option><option value="watch">Watchlist</option></select></label>
+      <label>Volume breakout <select id="volumeFilter"><option value="">Any</option><option value="confirmed">Confirmed / strong</option><option>Strong Breakout</option><option>Weak Breakout</option><option>Failed Breakout</option></select></label>
+      <label>VCP <select id="vcpFilter"><option value="">Any</option><option value="ready">VCP Ready</option><option value="70">Score ≥ 70</option></select></label>
+      <label>Preset <select id="filterPreset"><option value="">Custom</option><option value="breakout">Breakouts</option><option value="volume">Confirmed volume</option><option value="vcp">VCP ready</option><option value="base">Bases</option><option value="delivery">High delivery</option><option value="watch">Watchlist</option></select></label>
       <label><input id="watchOnly" type="checkbox" /> Watchlist only</label>
       <button class="dash-button" id="resetFilters" type="button">Reset filters</button>
       <button class="dash-button" id="compactToggle" type="button" aria-pressed="false">Compact view</button>
@@ -476,6 +480,8 @@
             <th data-sort="final">Final % <span class="sort-arrow">↕</span></th>
             <th data-sort="tt" title="Minervini Trend Template conditions passed out of eight">Trend T. <span class="sort-arrow">↕</span></th>
             <th data-sort="base">Base <span class="sort-arrow">↕</span></th>
+            <th data-sort="volume" title="Volume breakout score and status">Vol BO <span class="sort-arrow">↕</span></th>
+            <th data-sort="vcp" title="Volatility Contraction Pattern score">VCP <span class="sort-arrow">↕</span></th>
             <th data-sort="delivery">Deliv % <span class="sort-arrow">↕</span></th>
             <th data-sort="bulk">Bulk <span class="sort-arrow">↕</span></th>
             <th data-sort="inst" title="Available institutional checks passed">Inst <span class="sort-arrow">↕</span></th>
@@ -509,6 +515,7 @@
 </div>
 
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="patterns.js?v=1"></script>
 
 <script>
 (function () {
@@ -1044,6 +1051,7 @@
   let chartType = 'hlc';
   let vcpSeries = [];
   let lastBaseInfo = null;
+  let lastPatterns = null, patternSeries = null;
   let popupCache = { ema10:null, ema20:null, ema50:null, ema200:null,
                      sma150:null, sma200:null, rsRatio:null, rsMax52:null,
                      volMil:null, rows:null };
@@ -1407,6 +1415,19 @@
     const vcpToggle = document.getElementById('ovVCP');
     if (vcpToggle && vcpToggle.checked && lastBaseInfo) drawVCP(lastBaseInfo, cutoff);
     else clearVCP();
+    if (patternSeries) { try { priceChart.removeSeries(patternSeries); } catch (e) {} patternSeries = null; }
+    const patternPivot = lastPatterns && lastPatterns.vcp.pivot;
+    const patternToggle = document.getElementById('ovPattern');
+    if (patternToggle.checked && patternPivot && lastPatterns.vcp.contractions.length >= 2) {
+      const last = lastPatterns.vcp.contractions.at(-1);
+      const start = Math.max(last.highIndex, lastRows.findIndex(r => r.t >= cutoff));
+      if (start < lastRows.length - 1) {
+        patternSeries = priceChart.addLineSeries({color:'#b44bdb', lineWidth:2, lineStyle:2,
+          priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false});
+        patternSeries.setData([{time:Math.floor(lastRows[start].t/1000), value:patternPivot},
+          {time:Math.floor(lastRows.at(-1).t/1000), value:patternPivot}]);
+      }
+    }
     if (document.getElementById('tab-chart').classList.contains('active')) {
       priceChart.applyOptions({ width: chartContainer.clientWidth });
       priceChart.timeScale().fitContent();
@@ -1503,7 +1524,7 @@
       rebuildChart();
     });
   });
-  ['ovEMA10','ovEMA20','ovEMA50','ovEMA200','ovSMA150','ovSMA200','ovRS','ovATR','ovVol','ovCross','ovVCP'].forEach(id => {
+  ['ovEMA10','ovEMA20','ovEMA50','ovEMA200','ovSMA150','ovSMA200','ovRS','ovATR','ovVol','ovCross','ovVCP','ovPattern'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('change', renderChart);
   });
@@ -1744,6 +1765,26 @@
     return `<span class="inst-badge ${cls}">${txt}</span>`;
   }
 
+  function renderPatternInfo(patterns) {
+    const el = document.getElementById('patternInfo');
+    if (!patterns) { el.hidden = true; return; }
+    const v = patterns.volume, p = patterns.vcp;
+    const fmt = (n, suffix = '') => n == null ? '—' : n.toFixed(2) + suffix;
+    const contractionText = p.contractions.map(c => fmt(c.depth, '%')).join(' → ') || '—';
+    el.hidden = false;
+    el.innerHTML = `<h4>Volume breakout &amp; VCP</h4>
+      <div class="pattern-cards">
+        <div><b>Volume breakout · ${v.score == null ? '—' : v.score + '/100'}</b>
+          <p>${v.status} · RVOL ${fmt(v.rvol, 'x')}</p>
+          <p>Pivot ₹${fmt(v.pivot)} · Close strength ${v.closeStrength == null ? '—' : Math.round(v.closeStrength*100) + '%'}</p>
+          <p>Extension ${fmt(v.extension, '%')} · ${v.source || 'No event'}</p></div>
+        <div><b>VCP · ${p.score == null ? '—' : p.score + '/100'}</b>
+          <p>${p.status}</p><p>Contractions ${contractionText}</p>
+          <p>Pivot ₹${fmt(p.pivot)} · Volume dry-up ${fmt(p.dryRatio, 'x')}</p>
+          <p>${p.checks ? Object.entries(p.checks).map(([k,ok]) => (ok ? '✓ ' : '− ') + k).join(' · ') : ''}</p></div>
+      </div><p class="scan-note">Daily-bar heuristics. RVOL uses the prior 50 sessions. A dashed purple line marks the VCP pivot.</p>`;
+  }
+
   function renderVCPInfo(baseInfo) {
     const el = document.getElementById('vcpInfo');
     const content = document.getElementById('vcpContent');
@@ -1902,8 +1943,10 @@
           popupCache.rsMax52 = rsMax52;
         }
         lastBaseInfo = detectBase(rows, benchmarkCloses, benchmarkRows);
+        lastPatterns = window.NSEPatterns.analyzePatterns(rows, lastBaseInfo);
         renderChart();
         renderVCPInfo(lastBaseInfo);
+        renderPatternInfo(lastPatterns);
         setStatus('✅ Loaded ' + sym + ' via ' + proxy + ' @ ' + host.split('.')[0] +
                   ' · ' + rows.length + ' bars · chart, base & institutional filters updated.', 'ok');
         searchBtn.disabled = false;
