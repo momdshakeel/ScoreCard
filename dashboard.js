@@ -1,0 +1,167 @@
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const read = (key, fallback) => {
+    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+  };
+  const write = (key, value) => {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+  };
+  const watched = new Set(read('nse_watchlist_v1', []));
+  const fields = ['resultSearch','baseFilter','deliveryFilter','trendFilter','watchOnly'];
+  let selected = null, requestId = 0, previewRows = null;
+  const cache = new Map();
+  const notify = () => document.dispatchEvent(new Event('scan-filters-changed'));
+  function theme(dark) {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    $('themeToggle').textContent = dark ? '☀ Light theme' : '◐ Dark theme';
+    $('themeToggle').setAttribute('aria-pressed', String(dark));
+    write('nse_theme', dark);
+    document.dispatchEvent(new Event('dashboard-theme-changed'));
+    draw();
+  }
+  $('themeToggle').addEventListener('click', () => theme(document.documentElement.dataset.theme !== 'dark'));
+
+  function matches(r) {
+    const query = $('resultSearch').value.trim().toUpperCase();
+    const base = $('baseFilter').value, delivery = $('deliveryFilter').value;
+    const trend = $('trendFilter').value;
+    return (!query || r.symbol.includes(query)) && (!base || r.baseStatus === base)
+      && (!delivery || (delivery === 'missing' ? r.deliveryPct == null : r.deliveryPct != null && r.deliveryPct >= Number(delivery)))
+      && (!trend || r.ttCount >= Number(trend)) && (!$('watchOnly').checked || watched.has(r.symbol));
+  }
+  function toggleWatch(sym) {
+    if (watched.has(sym)) watched.delete(sym); else watched.add(sym);
+    write('nse_watchlist_v1', [...watched]);
+  }
+  function update(all, visible) {
+    const valid = all.filter(r => !r.error);
+    const min = Number($('scanThreshold').value) || 0;
+    const stats = [
+      ['Scanned', all.length], ['Qualified', valid.filter(r => r.finalScore >= min).length],
+      ['Breakouts', valid.filter(r => r.baseStatus === 'Breakout').length],
+      ['Highest score', valid.length ? Math.max(...valid.map(r => r.finalScore)) + '%' : '—']
+    ];
+    $('dashStats').innerHTML = stats.map(([k,v]) => '<div class="dash-stat"><span>' + k + '</span><strong>' + v + '</strong></div>').join('');
+    const failed = all.length - valid.length;
+    $('resultCount').textContent = visible.length + ' shown · ' + failed + ' failed';
+    if (selected) {
+      const r = all.find(item => item.symbol === selected);
+      if (r) signals(r);
+    }
+  }
+  function signals(r) {
+    const delivery = window.ScorecardApp.getDeliveryInfo(r.symbol);
+    $('previewSymbol').textContent = r.symbol + (r.price != null ? ' · ₹' + r.price.toFixed(2) : '');
+    $('previewSignals').innerHTML = [
+      ['Final score', r.finalScore + '%'], ['Trend Template', r.ttCount + '/8'],
+      ['Base', r.baseStatus], ['Delivery', r.deliveryPct == null ? 'Unavailable' : r.deliveryPct.toFixed(1) + '%'],
+      ['Institutional', r.instPass + '/' + r.instAvailable], ['Bulk deal', r.bulkRecent ? (r.bulkSide || 'Yes') : '—'],
+      ['Delivery data date', delivery.tradeDate || 'Unavailable']
+    ].map(([k,v]) => '<div class="preview-signal"><span>' + k + '</span><strong>' + v + '</strong></div>').join('');
+  }
+  function draw() {
+    const canvas = $('previewChart');
+    if (!canvas || !previewRows) return;
+    const width = canvas.clientWidth || 280, height = 190, dpr = window.devicePixelRatio || 1;
+    canvas.width = width * dpr; canvas.height = height * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr,dpr);
+    const vals = previewRows.slice(-90).map(r => r.c);
+    if (vals.length < 2) return;
+    const min = Math.min(...vals), max = Math.max(...vals), range = max - min || 1;
+    const left = 8, right = width - 65, top = 12, bottom = 164;
+    const x = i => left + i * (right-left) / (vals.length-1);
+    const y = v => bottom - (v-min) / range * (bottom-top);
+    ctx.font = '10px Segoe UI, sans-serif';
+    for (let i=0;i<=3;i++) {
+      const v = min + range*i/3, yy = y(v);
+      ctx.strokeStyle = '#879ab444'; ctx.beginPath(); ctx.moveTo(left,yy); ctx.lineTo(right,yy); ctx.stroke();
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#60728b';
+      ctx.fillText(v.toFixed(1),right+4,yy+3);
+    }
+    ctx.beginPath(); vals.forEach((v,i) => i ? ctx.lineTo(x(i),y(v)) : ctx.moveTo(x(i),y(v)));
+    ctx.strokeStyle = vals.at(-1) >= vals[0] ? '#16a37a' : '#e05b63'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  async function select(sym, all) {
+    if (selected === sym) return;
+    selected = sym; previewRows = null;
+    const id = ++requestId, r = all.find(item => item.symbol === sym);
+    if (r) signals(r);
+    $('openStock').disabled = false;
+    $('previewChart').getContext('2d').clearRect(0,0,$('previewChart').width,$('previewChart').height);
+    $('previewStatus').textContent = 'Loading recent closing prices…';
+    try {
+      const rows = cache.get(sym) || (await window.ScorecardApp.loadDaily(sym.includes('.') ? sym : sym + '.NS')).rows;
+      cache.set(sym, rows);
+      if (id !== requestId) return;
+      previewRows = rows;
+      $('previewStatus').textContent = 'Last 90 daily closes · ' + new Date(rows.at(-1).t).toLocaleDateString();
+      draw();
+    } catch {
+      if (id === requestId) $('previewStatus').textContent = 'Chart data unavailable. Try opening the full analysis.';
+    }
+  }
+  $('openStock').addEventListener('click', () => {
+    if (!selected) return;
+    document.querySelector('.tab-btn[data-tab="basic"]').click();
+    $('symbolInput').value = selected;
+    window.ScorecardApp.searchStock(selected);
+  });
+  const presets = {
+    breakout: {baseFilter:'Breakout'}, base: {baseFilter:'Base'},
+    delivery: {deliveryFilter:'70'}, watch: {watchOnly:true}
+  };
+  const saved = read('nse_filter_presets_v1', {});
+  function snapshot() {
+    return Object.fromEntries([...fields,'scanThreshold'].map(id => [id, id === 'watchOnly' ? $(id).checked : $(id).value]));
+  }
+  function apply(values) {
+    fields.forEach(id => {
+      if (id === 'watchOnly') $(id).checked = !!values[id];
+      else $(id).value = values[id] || '';
+    });
+    if (values.scanThreshold != null) $('scanThreshold').value = values.scanThreshold;
+  }
+  function addPresets() {
+    const select = $('filterPreset');
+    select.querySelectorAll('[data-saved]').forEach(o => o.remove());
+    Object.keys(saved).forEach(name => {
+      const o = document.createElement('option'); o.value = 'saved:' + name; o.textContent = name; o.dataset.saved = '1'; select.append(o);
+    });
+  }
+  addPresets();
+  $('filterPreset').addEventListener('change', e => {
+    const val = e.target.value;
+    apply(val.startsWith('saved:') ? (saved[val.slice(6)] || {}) : (presets[val] || {})); notify();
+  });
+  fields.forEach(id => $(id).addEventListener(id === 'resultSearch' ? 'input' : 'change', () => {
+    $('filterPreset').value = ''; notify();
+  }));
+  $('scanThreshold').addEventListener('input', () => { $('filterPreset').value = ''; });
+  $('resetFilters').addEventListener('click', () => {
+    apply({scanThreshold:80}); $('filterPreset').value = ''; notify();
+  });
+  $('savePreset').addEventListener('click', () => {
+    const name = $('presetName').value.trim().slice(0,40);
+    if (!name) { $('presetName').focus(); return; }
+    Object.defineProperty(saved, name, {value:snapshot(), enumerable:true, configurable:true, writable:true});
+    write('nse_filter_presets_v1', saved); addPresets();
+    $('filterPreset').value = 'saved:' + name; $('presetName').value = '';
+  });
+  $('compactToggle').addEventListener('click', () => {
+    const compact = document.body.classList.toggle('compact-results');
+    $('compactToggle').setAttribute('aria-pressed', String(compact)); write('nse_compact', compact);
+  });
+  document.body.classList.toggle('compact-results', !!read('nse_compact', false));
+  $('compactToggle').setAttribute('aria-pressed', String(document.body.classList.contains('compact-results')));
+  const overlay = document.querySelector('#ovEMA10').closest('.chart-controls');
+  if (overlay) {
+    const details = document.createElement('details'), summary = document.createElement('summary');
+    details.className = 'overlay-details'; summary.textContent = 'Chart overlays';
+    overlay.before(details); details.append(summary, overlay);
+  }
+  window.addEventListener('resize', draw);
+  theme(!!read('nse_theme', false));
+  window.ScanDashboard = {matches, toggleWatch, isWatched: s => watched.has(s), update, select, get selected() { return selected; }};
+})();

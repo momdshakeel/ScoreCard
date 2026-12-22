@@ -184,12 +184,14 @@
   #chartPopup .pp-badge.hvy { background:#2962FF; color:#fff; }
   #chartPopup .pp-badge.hvq { background:#00B0FF; color:#fff; }
 </style>
+<link rel="stylesheet" href="dashboard.css" />
 </head>
 <body>
 <div class="container" id="app">
 
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+  <div class="app-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
     <h1><i class="fas fa-chart-line" style="color:#1f6dd0;"></i> Stock Entry Scorecard</h1>
+    <button id="themeToggle" class="dash-button" type="button">◐ Dark theme</button>
     <span style="background:#e2ebf6;padding:0.3rem 1rem;border-radius:40px;font-size:0.85rem;color:#1f4270;">
       <i class="fas fa-check-circle" style="color:#1f7b3d;"></i> tick conditions that are met
     </span>
@@ -428,6 +430,7 @@
 
   <div id="tab-scan" class="tab-content">
     <h3 style="margin-bottom:16px;color:#102a4b;"><i class="fas fa-magnifying-glass-chart" style="color:#1a6ed8;"></i> NSE Total Market Scanner (~750 stocks)</h3>
+    <div class="dash-stats" id="dashStats" aria-live="polite"></div>
     <div class="scan-controls">
       <label>Min Final Score: <input type="number" id="scanThreshold" value="80" min="0" max="100"></label>
       <button id="scanStartBtn" class="tf-btn active"><i class="fas fa-play"></i> Start Scan</button>
@@ -435,29 +438,53 @@
       <button id="scanExportBtn" class="tf-btn"><i class="fas fa-download"></i> Export CSV</button>
       <span id="scanStatus" style="font-size:.85rem;color:#5a6f8c;"></span>
     </div>
-    <div class="scan-progress"><div id="scanProgressFill"></div></div>
+    <div class="scan-progress" id="scanProgress" role="progressbar" aria-label="Scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="scanProgressFill"></div></div>
+    <p id="scanTiming" class="scan-note"></p>
+    <div class="dash-filters">
+      <label>Search results <input id="resultSearch" type="search" placeholder="Symbol" /></label>
+      <label>Base <select id="baseFilter"><option value="">All</option><option>Breakout</option><option>Base</option><option>Weak BO</option><option>—</option></select></label>
+      <label>Delivery <select id="deliveryFilter"><option value="">Any</option><option value="50">≥ 50%</option><option value="70">≥ 70%</option><option value="missing">Unavailable</option></select></label>
+      <label>Trend <select id="trendFilter"><option value="">Any</option><option value="8">8/8</option><option value="7">≥ 7/8</option></select></label>
+      <label>Preset <select id="filterPreset"><option value="">Custom</option><option value="breakout">Breakouts</option><option value="base">Bases</option><option value="delivery">High delivery</option><option value="watch">Watchlist</option></select></label>
+      <label><input id="watchOnly" type="checkbox" /> Watchlist only</label>
+      <button class="dash-button" id="resetFilters" type="button">Reset filters</button>
+      <button class="dash-button" id="compactToggle" type="button" aria-pressed="false">Compact view</button>
+      <details class="preset-save"><summary>Save preset</summary><div><input id="presetName" maxlength="40" placeholder="Preset name" aria-label="Preset name" /><button id="savePreset" class="dash-button" type="button">Save</button></div></details>
+    </div>
+    <div class="scan-workspace">
+    <div class="results-pane">
+    <div id="resultCount" class="result-count" aria-live="polite"></div>
     <div id="scanTableWrap">
       <table id="scanTable">
         <thead>
           <tr>
+            <th>★</th>
             <th data-sort="symbol">Symbol <span class="sort-arrow">↕</span></th>
             <th data-sort="price">Price <span class="sort-arrow">↕</span></th>
             <th data-sort="basic">Basic % <span class="sort-arrow">↕</span></th>
             <th data-sort="weighted">Weighted % <span class="sort-arrow">↕</span></th>
             <th data-sort="final">Final % <span class="sort-arrow">↕</span></th>
-            <th data-sort="tt">Trend T. <span class="sort-arrow">↕</span></th>
+            <th data-sort="tt" title="Minervini Trend Template conditions passed out of eight">Trend T. <span class="sort-arrow">↕</span></th>
             <th data-sort="base">Base <span class="sort-arrow">↕</span></th>
             <th data-sort="delivery">Deliv % <span class="sort-arrow">↕</span></th>
             <th data-sort="bulk">Bulk <span class="sort-arrow">↕</span></th>
-            <th data-sort="inst">Inst <span class="sort-arrow">↕</span></th>
+            <th data-sort="inst" title="Available institutional checks passed">Inst <span class="sort-arrow">↕</span></th>
           </tr>
         </thead>
         <tbody></tbody>
       </table>
     </div>
+    </div>
+    <aside class="preview-pane" aria-label="Selected stock preview">
+      <div class="preview-heading"><strong id="previewSymbol">Stock preview</strong><button id="openStock" class="dash-button" type="button" disabled>Open analysis ↗</button></div>
+      <p id="previewStatus">Select a result to preview its price and signals.</p>
+      <canvas id="previewChart" height="190" aria-label="Recent closing prices"></canvas>
+      <div id="previewSignals"></div>
+    </aside>
+    </div>
     <p class="scan-note">
       Uses <code>nse_total.json</code> + <code>delivery_bulk.json</code> if present.
-      Click any column header to sort; click any row to load it into the checklist and chart.
+      Click a column header to sort. Select a row to preview it, or open its full analysis.
     </p>
   </div>
 
@@ -984,6 +1011,18 @@
 
   /* CHART */
   let priceChart = null, subChart = null;
+  function chartColors() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    return {
+      layout: { background: { color: dark ? '#172335' : '#ffffff' }, textColor: dark ? '#e1eaf5' : '#1d2b44' },
+      grid: { vertLines: { color: dark ? '#34465e' : '#eef2f8' }, horzLines: { color: dark ? '#34465e' : '#eef2f8' } },
+      rightPriceScale: { borderColor: dark ? '#34465e' : '#dce5f2' },
+      timeScale: { borderColor: dark ? '#34465e' : '#dce5f2' }
+    };
+  }
+  document.addEventListener('dashboard-theme-changed', () => {
+    for (const chart of [priceChart, subChart]) if (chart) chart.applyOptions(chartColors());
+  });
   let priceSeries = null;
   let ema10Series = null, ema20Series = null, ema50Series = null, ema200Series = null;
   let sma150Series = null, sma200Series = null, rsSeries = null;
@@ -1041,9 +1080,9 @@
     priceChart = LightweightCharts.createChart(chartContainer, {
       width: chartContainer.clientWidth || 800,
       height: 480,
-      layout: { background: { color: '#ffffff' }, textColor: '#1d2b44',
+      layout: { ...chartColors().layout,
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", fontSize: 12 },
-      grid: { vertLines: { color: '#eef2f8' }, horzLines: { color: '#eef2f8' } },
+      grid: chartColors().grid,
       crosshair: {
         mode: LightweightCharts.CrosshairMode.Normal,
         vertLine: { color: '#8da1c0', width: 1, style: LightweightCharts.LineStyle.Dashed, labelBackgroundColor: '#1a6ed8' },
@@ -1378,10 +1417,10 @@
       subChartContainer.innerHTML = '';
       subChart = LightweightCharts.createChart(subChartContainer, {
         width: subChartContainer.clientWidth || 800, height: 170,
-        layout: { background: { color: '#ffffff' }, textColor: '#1d2b44', fontSize: 11 },
-        grid: { vertLines: { color: '#eef2f8' }, horzLines: { color: '#eef2f8' } },
-        rightPriceScale: { borderColor: '#dce5f2' },
-        timeScale: { borderColor: '#dce5f2', timeVisible: true },
+        layout: { ...chartColors().layout, fontSize: 11 },
+        grid: chartColors().grid,
+        rightPriceScale: chartColors().rightPriceScale,
+        timeScale: { ...chartColors().timeScale, timeVisible: true },
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
       });
       subChart._type = sel;
@@ -2107,6 +2146,7 @@
   loadDeliveryBulkData();
 })();
 </script>
-<script src="scan.js?v=2"></script>
+<script src="dashboard.js"></script>
+<script src="scan.js?v=3"></script>
 </body>
 </html>

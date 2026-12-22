@@ -36,6 +36,11 @@
   let sortCol = "final";
   let sortDir = "desc";
 
+  function filteredResults() {
+    const min = Number($("scanThreshold").value) || 0;
+    return results.filter(r => !r.error && r.finalScore >= min && window.ScanDashboard.matches(r));
+  }
+
   async function loadSymbols() {
     const candidates = ["nse_total.json", "nse500.json"];
     for (const file of candidates) {
@@ -94,6 +99,7 @@
     const pct = total ? Math.round((done / total) * 100) : 0;
     const fill = $("scanProgressFill");
     if (fill) fill.style.width = pct + "%";
+    $("scanProgress").setAttribute("aria-valuenow", String(pct));
     const st = $("scanStatus");
     if (st) st.textContent = text || "";
   }
@@ -103,18 +109,16 @@
       const col = th.dataset.sort;
       const arrow = th.querySelector('.sort-arrow');
       th.classList.toggle('sort-active', col === sortCol);
+      th.setAttribute('aria-sort', col === sortCol ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
       if (arrow) arrow.textContent = (col === sortCol) ? (sortDir === 'asc' ? '▲' : '▼') : '↕';
     });
   }
 
   function renderTable() {
     if (!tbody) return;
-    const th = parseFloat($("scanThreshold").value);
-    const min = isNaN(th) ? 0 : th;
     const keyFn = SORT_KEYS[sortCol] || SORT_KEYS.final;
 
-    const list = results
-      .filter(r => !r.error && r.finalScore >= min)
+    const list = filteredResults()
       .sort((a, b) => {
         const ka = keyFn(a), kb = keyFn(b);
         if (typeof ka === 'string' || typeof kb === 'string') {
@@ -135,28 +139,36 @@
       const bulkCell = r.bulkRecent
         ? `<span class="badge good">${r.bulkSide ? r.bulkSide : 'YES'}</span>`
         : `<span>—</span>`;
-      return `<tr data-sym="${r.symbol}">
+      return `<tr data-sym="${r.symbol}" class="${window.ScanDashboard.selected === r.symbol ? 'selected-result' : ''}">
+        <td><button class="star-btn" type="button" aria-label="Toggle watchlist for ${r.symbol}" aria-pressed="${window.ScanDashboard.isWatched(r.symbol)}">${window.ScanDashboard.isWatched(r.symbol) ? '★' : '☆'}</button></td>
         <td class="sym">${r.symbol}</td>
         <td>₹${r.price != null ? r.price.toFixed(2) : "—"}</td>
         <td>${r.basicPercent}%</td>
         <td>${r.weighted}%</td>
-        <td><span class="badge ${cls}">${r.finalScore}%</span></td>
+        <td><span class="score-meter ${cls}" style="--score:${r.finalScore}%"><span>${r.finalScore}%</span></span></td>
         <td>${r.ttCount}/8</td>
-        <td>${r.baseStatus}</td>
+        <td>${r.baseStatus === 'Breakout' && r.breakoutAge != null && r.breakoutAge <= 5
+          ? '<span class="inst-badge pass">Fresh BO</span>' : r.baseStatus}</td>
         <td>${delCell}</td>
         <td>${bulkCell}</td>
         <td>${r.instPass != null ? r.instPass : "—"}/${r.instAvailable != null ? r.instAvailable : 5}</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="10" style="text-align:center;color:#8a5b00;padding:18px;">No stocks match the current threshold (or scan hasn't started).</td></tr>`;
+    }).join("") || `<tr><td colspan="11" style="text-align:center;padding:18px;">No stocks match the current filters.</td></tr>`;
+
+    window.ScanDashboard.update(results, list);
 
     tbody.querySelectorAll("tr[data-sym]").forEach(tr => {
+      tr.tabIndex = 0;
+      tr.addEventListener("keydown", e => {
+        if (e.target === tr && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault(); window.ScanDashboard.select(tr.dataset.sym, results);
+        }
+      });
+      tr.querySelector('.star-btn').addEventListener('click', e => {
+        e.stopPropagation(); window.ScanDashboard.toggleWatch(tr.dataset.sym); renderTable();
+      });
       tr.addEventListener("click", () => {
-        const sym = tr.dataset.sym;
-        const basicBtn = document.querySelector('.tab-btn[data-tab="basic"]');
-        if (basicBtn) basicBtn.click();
-        const input = $("symbolInput");
-        if (input) input.value = sym;
-        app.searchStock(sym);
+        window.ScanDashboard.select(tr.dataset.sym, results); renderTable();
       });
     });
 
@@ -186,8 +198,7 @@
   function exportCSV() {
     const keyFn = SORT_KEYS[sortCol] || SORT_KEYS.final;
     const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Trend Template","Base","Delivery %","Bulk Deal","Institutional"]];
-    results
-      .filter(r => !r.error)
+    filteredResults()
       .sort((a, b) => {
         const ka = keyFn(a), kb = keyFn(b);
         if (typeof ka === 'string' || typeof kb === 'string') {
@@ -238,10 +249,19 @@
     const total = symbols.length;
     setProgress(0, total, `Scanning ${total} symbols...`);
 
+    const started = Date.now();
+    let done = 0, ok = 0, fail = 0, index = 0;
+    function updateTiming() {
+      const seconds = Math.floor((Date.now() - started) / 1000);
+      const remaining = done ? Math.ceil(seconds * (total - done) / done) : null;
+      $("scanTiming").textContent = `Elapsed ${Math.floor(seconds / 60)}m ${seconds % 60}s · ${total - done} remaining` +
+        (remaining != null && done < total ? ` · ~${Math.ceil(remaining / 60)} min estimated` : "");
+    }
+    updateTiming();
+    const timingTimer = setInterval(updateTiming, 1000);
     const benchRows = await app.getBenchmarkRows();
     const bench = benchRows ? benchRows.map(r => r.c) : null;
 
-    let done = 0, ok = 0, fail = 0, index = 0;
     const concurrency = 3;
 
     async function worker() {
@@ -265,6 +285,7 @@
             ...sc,
             ttCount: baseInfo.ttDetails ? baseInfo.ttDetails.count : 0,
             baseStatus: baseInfo.active ? "Base" : (baseInfo.lastBreakout ? (baseInfo.lastBreakout.vol ? "Breakout" : "Weak BO") : "—"),
+            breakoutAge: baseInfo.lastBreakout ? data.rows.length - 1 - baseInfo.lastBreakout.bar : null,
             deliveryPct: delInfo && delInfo.deliveryPct != null ? delInfo.deliveryPct : null,
             bulkRecent: !!(delInfo && delInfo.bulkRecent),
             bulkSide: (delInfo && delInfo.bulk && delInfo.bulk.side) ? delInfo.bulk.side : null,
@@ -289,6 +310,8 @@
     const workers = Array.from({ length: concurrency }, () => worker());
     await Promise.all(workers);
 
+    clearInterval(timingTimer);
+    updateTiming();
     scanning = false;
     startBtn.disabled = false;
     stopBtn.disabled = true;
@@ -308,8 +331,13 @@
     stopBtn.addEventListener("click", () => { stopRequested = true; });
     exportBtn.addEventListener("click", exportCSV);
     threshold.addEventListener("input", renderTable);
+    document.addEventListener('scan-filters-changed', renderTable);
 
     document.querySelectorAll('#scanTable thead th[data-sort]').forEach(th => {
+      th.tabIndex = 0;
+      th.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); th.click(); }
+      });
       th.addEventListener('click', () => {
         const col = th.dataset.sort;
         if (sortCol === col) {
@@ -324,6 +352,7 @@
 
     updateSortIndicators();
     loadSaved();
+    renderTable();
   }
 
   if (document.readyState === "loading") {
