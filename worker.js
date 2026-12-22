@@ -69,19 +69,26 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 async function fetchFundamentals(symbol) {
   if (!/^[A-Z0-9][A-Z0-9&.-]{0,19}$/.test(symbol) || symbol.includes('..'))
     return json({error:'Invalid NSE symbol'},400);
+  const attempts = [];
   for (const [suffix, type] of [['consolidated/','Consolidated'],['','Standalone']]) {
     const target = 'https://www.screener.in/company/' + encodeURIComponent(symbol) + '/' + suffix;
     try {
-      const response = await fetch(target, {redirect:'error', signal:AbortSignal.timeout(10000),
+      const response = await fetch(target, {redirect:'manual', signal:AbortSignal.timeout(10000),
         headers:{'User-Agent':'Mozilla/5.0','Accept':'text/html'}});
-      if (!response.ok) continue;
+      if (!response.ok) {
+        attempts.push({statement:type, status:response.status});
+        continue;
+      }
       const data = parseScreener(await response.text(), symbol, type);
       if (data.quarterly.some(q => q.eps !== null || q.sales !== null) ||
           data.annual.some(a => a.eps !== null) || data.ratios.pe !== null || data.ratios.roe !== null)
         return json(data);
-    } catch { /* Try standalone if consolidated is unavailable. */ }
+      attempts.push({statement:type, reason:'No recognized financial tables'});
+    } catch (error) {
+      attempts.push({statement:type, reason:error?.name === 'TimeoutError' ? 'Timeout' : 'Fetch or parsing failed'});
+    }
   }
-  return json({error:'Screener data unavailable for this symbol'},502);
+  return json({error:'Screener data unavailable for this symbol', attempts},502);
 }
 export default {
   async fetch(request) {
