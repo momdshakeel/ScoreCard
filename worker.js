@@ -66,6 +66,46 @@ export function parseScreener(html, symbol, statementType) {
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}
 });
+// Fixed upstream and index name keep this endpoint from becoming a general proxy.
+async function fetchTotalMarket() {
+  const end = new Date(Date.now() + 19800000);
+  end.setUTCHours(0,0,0,0);
+  const format = d => String(d.getUTCDate()).padStart(2,'0') + '-' +
+    ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()] + '-' + d.getUTCFullYear();
+  try {
+    const batches = await Promise.all(Array.from({length:5}, async (_,i) => {
+      const to = new Date(end.getTime() - i*365*86400000);
+      const from = new Date(to.getTime() - 364*86400000);
+      const name = 'NIFTY TOTAL MARKET';
+      const cinfo = JSON.stringify({name, indexName:name, startDate:format(from), endDate:format(to)});
+      const res = await fetch('https://www.niftyindices.com/Backpage.aspx/getHistoricaldatatabletoString', {
+        method:'POST', signal:AbortSignal.timeout(12000),
+        headers:{'Content-Type':'application/json; charset=UTF-8', 'Accept':'application/json',
+          'Origin':'https://www.niftyindices.com', 'Referer':'https://www.niftyindices.com/reports/historical-data',
+          'X-Requested-With':'XMLHttpRequest', 'User-Agent':'Mozilla/5.0'},
+        body:JSON.stringify({cinfo})
+      });
+      if (!res.ok) throw new Error('Upstream HTTP ' + res.status);
+      const payload = await res.json();
+      const data = typeof payload.d === 'string' ? JSON.parse(payload.d) : payload.d;
+      if (!Array.isArray(data) || !data.length) throw new Error('Empty index history');
+      return data;
+    }));
+    const days = new Map();
+    for (const row of batches.flat()) {
+      const name = row.indexName || row.INDEX_NAME;
+      if (name && String(name).toUpperCase() !== 'NIFTY TOTAL MARKET') continue;
+      const t = Date.parse(String(row.HistoricalDate || '') + ' UTC');
+      const c = Number(String(row.CLOSE ?? '').replace(/,/g,''));
+      if (Number.isFinite(t) && c > 0) days.set(t,{t,c});
+    }
+    const rows = [...days.values()].sort((a,b) => a.t-b.t);
+    if (rows.length < 253) throw new Error('Insufficient index history');
+    return json({index:'Nifty Total Market', rows});
+  } catch {
+    return json({error:'Nifty Total Market history unavailable from Nifty Indices'},502);
+  }
+}
 async function fetchFundamentals(symbol) {
   if (!/^[A-Z0-9][A-Z0-9&.-]{0,19}$/.test(symbol) || symbol.includes('..'))
     return json({error:'Invalid NSE symbol'},400);
@@ -106,6 +146,7 @@ export default {
     }
 
     if (request.method !== 'GET') return json({error:'Method not allowed'},405);
+    if (url.searchParams.get('rsBenchmark') === '1') return fetchTotalMarket();
     if (url.searchParams.has('fundamentals')) {
       return fetchFundamentals((url.searchParams.get('fundamentals') || '').trim().toUpperCase());
     }

@@ -23,6 +23,7 @@
     final:    r => (r.finalScore != null ? r.finalScore : -1),
     quality:  r => (r.setup != null ? r.setup.score : -1),
     tt:       r => (r.ttCount != null ? r.ttCount : -1),
+    rs:       r => r.rsRating ?? -1,
     stage:    r => r.stage?.stage ?? -1,
     base:     r => (BASE_RANK[r.baseStatus] || 0),
     volume:   r => r.patterns?.volume?.score ?? -1,
@@ -33,6 +34,7 @@
   };
 
   let symbols = [];
+  let symbolSource = '';
   let results = [];
   let scanning = false;
   let stopRequested = false;
@@ -170,6 +172,7 @@
         <td><span class="score-meter ${cls}" style="--score:${r.finalScore}%"><span>${r.finalScore}%</span></span></td>
         <td><span class="pattern-cell"><b>${r.setup ? r.setup.score + '/100' : '—'}</b><small class="pattern-tag ${r.setup?.status === 'Strong setup' ? 'pass' : r.setup?.status === 'Filtered out' ? 'fail' : 'na'}">${r.setup?.status || 'Rescan'}</small></span></td>
         <td>${r.ttCount}/8</td>
+        <td><span class="stage-badge stage-${r.rsRating == null ? 'unknown' : r.rsRating >= 80 ? 2 : r.rsRating < 50 ? 4 : 1}">${r.rsRating ?? '—'}</span></td>
         <td>${r.stage ? `<span class="stage-badge stage-${r.stage.stage || 'unknown'}" title="Evidence score: ${r.stage.confidence ?? '—'}/100">${r.stage.label}</span><small class="stage-detail">${r.stage.phase || 'Unclassified'}${r.stage.volumeConfirmed ? ' · Vol ✓' : ''}${r.stage.provisional ? ' · Partial week' : ''}</small>` : '<span class="stage-badge stage-unknown">Rescan</span>'}</td>
         <td>${r.baseStatus === 'Breakout' && r.breakoutAge != null && r.breakoutAge <= 5
           ? '<span class="inst-badge pass">Fresh BO</span>' : r.baseStatus}</td>
@@ -179,7 +182,7 @@
         <td>${bulkCell}</td>
         <td>${r.instPass != null ? r.instPass : "—"}/${r.instAvailable != null ? r.instAvailable : 5}</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="15" style="text-align:center;padding:18px;">No stocks match the current filters.</td></tr>`;
+    }).join("") || `<tr><td colspan="16" style="text-align:center;padding:18px;">No stocks match the current filters.</td></tr>`;
 
     window.ScanDashboard.update(results, list);
 
@@ -230,7 +233,7 @@
 
   function exportCSV() {
     const keyFn = SORT_KEYS[sortCol] || SORT_KEYS.final;
-    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Setup score","Setup rating","Trend Template","Weinstein stage","Stage phase","Stage confidence","Stage volume confirmed","Base","Volume BO score","Volume BO status","RVOL","VCP score","VCP status","VCP pivot","VCP contractions %","Delivery %","Bulk Deal","Institutional"]];
+    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Setup score","Setup rating","Trend Template","RS Rating","RS weighted return %","Weinstein stage","Stage phase","Stage confidence","Stage volume confirmed","Base","Volume BO score","Volume BO status","RVOL","VCP score","VCP status","VCP pivot","VCP contractions %","Delivery %","Bulk Deal","Institutional"]];
     filteredResults()
       .sort((a, b) => {
         const ka = keyFn(a), kb = keyFn(b);
@@ -246,7 +249,7 @@
         r.price != null ? r.price.toFixed(2) : "",
         r.basicPercent, r.weighted, r.finalScore,
         r.setup?.score ?? "", r.setup?.status ?? "",
-        r.ttCount + "/8", r.stage?.label ?? "", r.stage?.phase ?? "", r.stage?.confidence ?? "",
+        r.ttCount + "/8", r.rsRating ?? "", r.rsRaw == null ? "" : (100*r.rsRaw.value).toFixed(2), r.stage?.label ?? "", r.stage?.phase ?? "", r.stage?.confidence ?? "",
         r.stage ? String(r.stage.volumeConfirmed) : "", r.baseStatus,
         r.patterns?.volume?.score ?? "", r.patterns?.volume?.status ?? "",
         r.patterns?.volume?.rvol?.toFixed(2) ?? "", r.patterns?.vcp?.score ?? "",
@@ -280,6 +283,7 @@
     if (!symbols.length) {
       const loaded = await loadSymbols();
       symbols = loaded.list;
+      symbolSource = loaded.source;
       if (loaded.warning) {
         console.warn("nse_total.json / nse500.json not found — using fallback list of " + symbols.length);
       }
@@ -317,7 +321,7 @@
           const baseInfo = app.detectBase(data.rows, bench, benchRows);
           const sc = computeScore(analysis.auto);
           const patterns = window.NSEPatterns.analyzePatterns(data.rows, baseInfo);
-          const setup = window.NSEScoring.scoreSetup(data.rows, analysis, baseInfo, patterns, benchRows);
+          const setup = window.NSEScoring.scoreSetup(data.rows, analysis, baseInfo, patterns, benchRows, analysis.stage, null);
           const delInfo = (baseInfo.institutional && baseInfo.institutional.delivery)
             ? baseInfo.institutional.delivery
             : (typeof app.getDeliveryInfo === 'function' ? app.getDeliveryInfo(sym) : null);
@@ -325,7 +329,7 @@
             symbol: sym,
             price: analysis.metrics.price,
             ...sc,
-            patterns, setup, stage:analysis.stage,
+            patterns, setup, stage:analysis.stage, rsRaw:window.NSERS.rawScore(data.rows), rsRating:null,
             conditions: app.checklistData.map(it => ({id: it.id, met: !!analysis.auto[it.id]})),
             ttCount: baseInfo.ttDetails ? baseInfo.ttDetails.count : 0,
             baseStatus: baseInfo.active ? "Base" : (baseInfo.lastBreakout ? (baseInfo.lastBreakout.vol ? "Breakout" : "Weak BO") : "—"),
@@ -361,7 +365,15 @@
     startBtn.disabled = false;
     stopBtn.disabled = true;
     setProgress(done, total, stopRequested ? `Stopped at ${done}/${total}` : `Scan complete: ${ok} loaded, ${fail} failed`);
+    const coverageOK = !stopRequested && ok / total >= 0.8 && symbolSource === 'nse_total.json';
+    const ranked = coverageOK ? window.NSERS.ratings(results.filter(r => r.rsRaw).map(r => ({symbol:r.symbol,...r.rsRaw}))) : new Map();
+    for (const r of results) {
+      r.rsRating = ranked.get(r.symbol) ?? null;
+      if (r.setup) r.setup = window.NSEScoring.withRating(r.setup,r.rsRating);
+    }
     renderTable();
+    $("scanStatus").textContent += ' · RS rated ' + ranked.size + '/' + total +
+      (ranked.size ? '' : ' (complete a full universe scan with sufficient data)');
     saveResults();
   }
 

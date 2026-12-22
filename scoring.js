@@ -28,7 +28,7 @@
     return 0.5*excess[0] + 0.3*excess[1] + 0.2*excess[2];
   }
 
-  function scoreSetup(rows, analysis, base, patterns, benchmark, stage = analysis?.stage) {
+  function scoreSetup(rows, analysis, base, patterns, benchmark, stage = analysis?.stage, rating = undefined) {
     const tt = base && base.ttDetails;
     const trend = tt && rows.length >= 253
       ? ['c1','c2','c3','c4','c5','c6','c7'].filter(k => tt[k]).length : null;
@@ -59,7 +59,7 @@
       stage:stage?.stage == null ? null : stage.stage === 2
         ? (stage.phase === 'Late' ? 65 : stage.volumeConfirmed ? 100 : 85)
         : ({1:35,3:20,4:0}[stage.stage] ?? null),
-      relative:rs == null ? null : clamp(50 + rs * (50/15)),
+      relative:rating === undefined ? (rs == null ? null : clamp(50 + rs * (50/15))) : rating,
       setup, volume, risk
     };
     const components = Object.entries(weights).map(([key, weight]) => ({
@@ -70,7 +70,8 @@
     const gates = [
       {label:'Weinstein Stage 2', pass:stage?.stage == null ? null : stage.stage === 2},
       {label:'Trend ≥ 5/7', pass:trend == null ? null : trend >= 5},
-      {label:'Positive relative strength', pass:rs == null ? null : rs > 0},
+      rating === undefined ? {label:'Positive relative strength', pass:rs == null ? null : rs > 0}
+        : {label:'RS Rating above 50', pass:rating == null ? null : rating > 50},
       {label:'20-day turnover ≥ ₹5 crore', pass:finite(turnover) ? turnover >= 5e7 : null},
       {label:'Distance from EMA50 ≤ 7 ATR', pass:finite(atr) ? atr <= 7 : null},
       {label:'No failed breakout', pass:v && v.available ? !failed : null},
@@ -78,13 +79,25 @@
         ? (p?.available && base?.ttDetails && finite(price) ? false : null)
         : distance >= -10 && distance <= 5}
     ];
+    return finish(components, gates, {trend, rs, rsRating:rating ?? null, atr:finite(atr) ? atr : null,
+      turnover:finite(turnover) ? turnover : null, distance, confirmed, stage:stage?.stage ?? null});
+  }
+  function finish(components, gates, metrics) {
     const incomplete = gates.some(g => g.pass == null) || components.some(c => c.value == null);
     const blocked = gates.some(g => g.pass === false);
+    const score = Math.round(components.reduce((s,c) => s+c.points,0));
     const status = blocked ? 'Filtered out' : incomplete ? 'Incomplete data'
-      : score >= 80 && confirmed ? 'Strong setup'
+      : score >= 80 && metrics.confirmed ? 'Strong setup'
       : score >= 70 ? 'Watch' : score >= 55 ? 'Developing' : 'Low score';
-    return {score, status, components, gates, metrics:{trend, rs, atr:finite(atr) ? atr : null,
-      turnover:finite(turnover) ? turnover : null, distance, confirmed, stage:stage?.stage ?? null}};
+    return {score, status, components, gates, metrics};
   }
-  return {weights, relativeStrength, scoreSetup};
+  function withRating(setup, rating) {
+    if (!setup) return setup;
+    const components = setup.components.map(c => c.key !== 'relative' ? c :
+      {...c, value:rating, points:rating == null ? 0 : c.weight*rating/100});
+    const gates = setup.gates.map(g => ['Positive relative strength','RS Rating above 50'].includes(g.label)
+      ? {label:'RS Rating above 50',pass:rating == null ? null : rating > 50} : g);
+    return finish(components,gates,{...setup.metrics,rsRating:rating});
+  }
+  return {weights, relativeStrength, scoreSetup, withRating};
 });
