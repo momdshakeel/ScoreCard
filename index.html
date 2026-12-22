@@ -232,6 +232,7 @@
     <button class="tab-btn active" data-tab="basic">📋 Basic Checklist</button>
     <button class="tab-btn" data-tab="advanced">📊 Advanced Analytics</button>
     <button class="tab-btn" data-tab="chart">📈 Price Chart</button>
+    <button class="tab-btn" data-tab="fundamentals">Fundamentals</button>
     <button class="tab-btn" data-tab="scan">🔍 NSE Total Market Scan</button>
   </div>
 
@@ -381,6 +382,7 @@
     <h3 style="margin-bottom:16px;color:#102a4b;"><i class="fas fa-chart-area" style="color:#1a6ed8;"></i> 5-Year Price Chart with Indicators</h3>
 
     <div class="chart-controls">
+      <button id="openFundamentals" class="tf-btn" type="button">Fundamentals ↗</button>
       <span class="tf-label">Timeframe:</span>
       <button class="tf-btn active" data-years="5">5Y</button>
       <button class="tf-btn" data-years="3">3Y</button>
@@ -455,6 +457,38 @@
       <div id="vcpContent"></div>
     </div>
     <div id="patternInfo" class="vcp-info" hidden></div>
+  </div>
+
+  <div id="tab-fundamentals" class="tab-content">
+    <h3 class="analytics-title">Fundamentals snapshot</h3>
+    <div class="fund-toolbar">
+      <label>Symbol <input id="fundSymbol" placeholder="SAILIFE" maxlength="20" autocomplete="off" /></label>
+      <button id="fundLoad" class="tf-btn active" type="button">Load snapshot</button>
+      <a id="fundScreenerLink" class="dash-button" target="_blank" rel="noopener noreferrer">Open on Screener ↗</a>
+    </div>
+    <p id="fundStatus" class="fund-status" role="status">Select a stock to view its fundamentals.</p>
+    <div id="fundSnapshot" hidden>
+      <div class="fund-heading"><h4 id="fundCompany"></h4><span id="fundSource"></span></div>
+      <div class="fund-tables">
+        <section class="fund-card"><h4>Quarterly results</h4>
+          <div class="fund-table-wrap"><table><thead><tr><th>Quarter</th><th>EPS ₹</th><th>YoY</th><th>Sales ₹ Cr</th><th>YoY</th></tr></thead><tbody id="fundQuarterly"></tbody></table></div>
+        </section>
+        <section class="fund-card"><h4>Annual EPS</h4>
+          <div class="fund-table-wrap"><table><thead><tr><th>Year</th><th>EPS ₹</th></tr></thead><tbody id="fundAnnual"></tbody></table></div>
+        </section>
+      </div>
+      <div id="fundMetrics" class="fund-metrics"></div>
+      <div id="fundGrowth" class="fund-growth"></div>
+    </div>
+    <details class="setup-method" id="fundSettings"><summary>Data source settings</summary>
+      <p>Connect an authorized JSON fundamentals endpoint or import a snapshot you have permission to use.</p>
+      <div class="fund-toolbar">
+        <label>Endpoint URL <input id="fundEndpoint" type="url" placeholder="https://your-api.example/fundamentals" /></label>
+        <button id="fundSaveEndpoint" class="dash-button" type="button">Save source</button>
+        <label>Import JSON <input id="fundImport" type="file" accept=".json,application/json" /></label>
+      </div>
+      <p>Endpoint receives a <code>symbol</code> query parameter. See <code>FUNDAMENTALS.md</code> for the response format. Do not put API keys in the URL.</p>
+    </details>
   </div>
 
   <div id="tab-scan" class="tab-content">
@@ -1966,7 +2000,7 @@
     for (const sym of candidates) {
       try {
         setStatus('Fetching ' + sym + ' from Yahoo Finance…', '');
-        const { rows, proxy, host } = await loadDaily(sym);
+        const { rows, proxy, host, meta } = await loadDaily(sym);
         const res = analyze(rows);
         applyAnalysis(res);
         renderMetrics(sym, res.metrics);
@@ -2005,6 +2039,7 @@
         }
         lastBaseInfo = detectBase(rows, benchmarkCloses, benchmarkRows);
         lastPatterns = window.NSEPatterns.analyzePatterns(rows, lastBaseInfo);
+        document.dispatchEvent(new CustomEvent('stock-analyzed', {detail:{symbol:sym, name:meta?.longName || meta?.shortName || ''}}));
         const setup = window.NSEScoring.scoreSetup(rows, res, lastBaseInfo, lastPatterns, benchmarkRows);
         document.dispatchEvent(new CustomEvent('setup-scored', {detail:{symbol:sym, setup}}));
         renderChart();
@@ -2278,6 +2313,7 @@
 </script>
 <script src="dashboard.js"></script>
 <script src="scoring-ui.js"></script>
+<script src="fundamentals.js"></script>
 <script src="scan.js?v=3"></script>
 </body>
 </html>
