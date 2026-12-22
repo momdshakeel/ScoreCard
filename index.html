@@ -198,20 +198,20 @@
   </div>
   <div class="subhead">
     <i class="fas fa-arrow-right" style="color:#1e6ac7;margin-right:8px;"></i>
-    Search any NSE/BSE stock → chart with HLC/OHLC/Candles/Line, volume milestones (HVE/HVY/HVQ), Minervini base detection &amp; institutional filters · hover any candle for a live popup · NSE Total Market scanner
+    Analyze a stock, review its signals and chart, or scan the NSE market.
   </div>
 
   <div class="search-card">
     <div class="search-row">
       <div class="search-input-wrap">
-        <input class="search-input" id="symbolInput" autocomplete="off" spellcheck="false"
+        <input class="search-input" id="symbolInput" aria-label="Stock symbol" autocomplete="off" spellcheck="false"
                placeholder="Search any NSE stock — RELIANCE, TCS, IRFC, TATAPOWER…" />
         <div class="symbol-dropdown" id="symbolDropdown"></div>
       </div>
       <button class="search-btn" id="searchBtn"><i class="fas fa-magnifying-glass"></i> Analyze</button>
       <button class="ghost-btn" id="clearBtn"><i class="fas fa-eraser"></i> Clear</button>
     </div>
-    <div class="status" id="statusLine">Type at least 2 letters to see live suggestions, or type a full symbol and press Analyze.</div>
+    <div class="status" id="statusLine" role="status">Type at least 2 letters to see live suggestions, or type a full symbol and press Analyze.</div>
     <div class="metrics-grid" id="metricsGrid"></div>
 
     <details class="help-box">
@@ -431,6 +431,16 @@
   <div id="tab-scan" class="tab-content">
     <h3 style="margin-bottom:16px;color:#102a4b;"><i class="fas fa-magnifying-glass-chart" style="color:#1a6ed8;"></i> NSE Total Market Scanner (~750 stocks)</h3>
     <div class="dash-stats" id="dashStats" aria-live="polite"></div>
+    <details class="watch-panel" id="watchPanel">
+      <summary>★ Watchlist <span id="watchCount">0</span></summary>
+      <div class="watch-add">
+        <label for="watchSymbol">Add NSE symbol</label>
+        <input id="watchSymbol" placeholder="e.g. RELIANCE" maxlength="20" autocomplete="off" />
+        <button id="watchAdd" class="dash-button" type="button">Add</button>
+      </div>
+      <p id="watchMessage" class="result-count" role="status"></p>
+      <div id="watchItems"></div>
+    </details>
     <div class="scan-controls">
       <label>Min Final Score: <input type="number" id="scanThreshold" value="80" min="0" max="100"></label>
       <button id="scanStartBtn" class="tf-btn active"><i class="fas fa-play"></i> Start Scan</button>
@@ -478,8 +488,10 @@
     <aside class="preview-pane" aria-label="Selected stock preview">
       <div class="preview-heading"><strong id="previewSymbol">Stock preview</strong><button id="openStock" class="dash-button" type="button" disabled>Open analysis ↗</button></div>
       <p id="previewStatus">Select a result to preview its price and signals.</p>
+      <button id="retryPreview" class="dash-button" type="button" hidden>Retry chart</button>
       <canvas id="previewChart" height="190" aria-label="Recent closing prices"></canvas>
       <div id="previewSignals"></div>
+      <div id="previewConditions"></div>
     </aside>
     </div>
     <p class="scan-note">

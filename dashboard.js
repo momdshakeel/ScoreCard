@@ -9,7 +9,7 @@
   };
   const watched = new Set(read('nse_watchlist_v1', []));
   const fields = ['resultSearch','baseFilter','deliveryFilter','trendFilter','watchOnly'];
-  let selected = null, requestId = 0, previewRows = null;
+  let selected = null, requestId = 0, previewRows = null, lastResults = [], lastSignalResult = null;
   const cache = new Map();
   const notify = () => document.dispatchEvent(new Event('scan-filters-changed'));
   function theme(dark) {
@@ -33,8 +33,10 @@
   function toggleWatch(sym) {
     if (watched.has(sym)) watched.delete(sym); else watched.add(sym);
     write('nse_watchlist_v1', [...watched]);
+    renderWatchlist();
   }
   function update(all, visible) {
+    lastResults = all;
     const valid = all.filter(r => !r.error);
     const min = Number($('scanThreshold').value) || 0;
     const stats = [
@@ -47,18 +49,40 @@
     $('resultCount').textContent = visible.length + ' shown · ' + failed + ' failed';
     if (selected) {
       const r = all.find(item => item.symbol === selected);
-      if (r) signals(r);
+      if (r && r !== lastSignalResult) signals(r);
     }
   }
   function signals(r) {
-    const delivery = window.ScorecardApp.getDeliveryInfo(r.symbol);
+    lastSignalResult = r;
     $('previewSymbol').textContent = r.symbol + (r.price != null ? ' · ₹' + r.price.toFixed(2) : '');
     $('previewSignals').innerHTML = [
       ['Final score', r.finalScore + '%'], ['Trend Template', r.ttCount + '/8'],
       ['Base', r.baseStatus], ['Delivery', r.deliveryPct == null ? 'Unavailable' : r.deliveryPct.toFixed(1) + '%'],
       ['Institutional', r.instPass + '/' + r.instAvailable], ['Bulk deal', r.bulkRecent ? (r.bulkSide || 'Yes') : '—'],
-      ['Delivery data date', delivery.tradeDate || 'Unavailable']
+      ['Delivery data date', r.deliveryTradeDate || 'Unknown'],
+      ['Scanned', r.ts ? new Date(r.ts).toLocaleString() : 'Unknown']
     ].map(([k,v]) => '<div class="preview-signal"><span>' + k + '</span><strong>' + v + '</strong></div>').join('');
+    const panel = $('previewConditions');
+    panel.replaceChildren();
+    if (Array.isArray(r.conditions)) {
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = 'Checklist signals · ' + r.conditions.filter(c => c.met).length + '/' + r.conditions.length;
+      details.append(summary);
+      const labels = new Map(window.ScorecardApp.checklistData.map(item => [item.id, item.label]));
+      r.conditions.forEach(c => {
+        const row = document.createElement('div');
+        row.className = 'condition-row';
+        const state = document.createElement('span');
+        state.className = c.met ? 'condition-pass' : 'condition-miss';
+        state.textContent = c.met ? '✓' : '−';
+        row.append(state, document.createTextNode(labels.get(c.id) || c.id));
+        details.append(row);
+      });
+      panel.append(details);
+    } else {
+      panel.textContent = 'Run a new scan to see individual checklist signals.';
+    }
   }
   function draw() {
     const canvas = $('previewChart');
@@ -83,12 +107,13 @@
     ctx.beginPath(); vals.forEach((v,i) => i ? ctx.lineTo(x(i),y(v)) : ctx.moveTo(x(i),y(v)));
     ctx.strokeStyle = vals.at(-1) >= vals[0] ? '#16a37a' : '#e05b63'; ctx.lineWidth = 2; ctx.stroke();
   }
-  async function select(sym, all) {
-    if (selected === sym) return;
+  async function select(sym, all, retry = false) {
+    if (selected === sym && !retry) return;
     selected = sym; previewRows = null;
     const id = ++requestId, r = all.find(item => item.symbol === sym);
     if (r) signals(r);
     $('openStock').disabled = false;
+    $('retryPreview').hidden = true;
     $('previewChart').getContext('2d').clearRect(0,0,$('previewChart').width,$('previewChart').height);
     $('previewStatus').textContent = 'Loading recent closing prices…';
     try {
@@ -99,14 +124,59 @@
       $('previewStatus').textContent = 'Last 90 daily closes · ' + new Date(rows.at(-1).t).toLocaleDateString();
       draw();
     } catch {
-      if (id === requestId) $('previewStatus').textContent = 'Chart data unavailable. Try opening the full analysis.';
+      if (id === requestId) {
+        $('previewStatus').textContent = 'Chart data unavailable.';
+        $('retryPreview').hidden = false;
+      }
     }
   }
+  $('retryPreview').addEventListener('click', () => { if (selected) select(selected, lastResults, true); });
+  function openAnalysis(sym) {
+    document.querySelector('.tab-btn[data-tab="basic"]').click();
+    $('symbolInput').value = sym;
+    window.ScorecardApp.searchStock(sym);
+  }
+  function renderWatchlist() {
+    $('watchCount').textContent = String(watched.size);
+    const container = $('watchItems');
+    container.replaceChildren();
+    if (!watched.size) {
+      container.textContent = 'Add a symbol here or star a scanner result.';
+      return;
+    }
+    [...watched].sort().forEach(sym => {
+      const row = document.createElement('div');
+      row.className = 'watch-row';
+      const open = document.createElement('button');
+      open.className = 'dash-button'; open.textContent = sym;
+      open.addEventListener('click', () => {
+        const result = lastResults.find(r => r.symbol === sym && !r.error);
+        if (result) { select(sym, lastResults); notify(); }
+        else openAnalysis(sym);
+      });
+      const remove = document.createElement('button');
+      remove.className = 'dash-button'; remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', 'Remove ' + sym + ' from watchlist');
+      remove.addEventListener('click', () => { toggleWatch(sym); notify(); });
+      row.append(open, remove); container.append(row);
+    });
+  }
+  function addWatch() {
+    const sym = $('watchSymbol').value.trim().toUpperCase().replace(/\.NS$/, '');
+    if (!/^[A-Z0-9&-]{1,20}$/.test(sym)) {
+      $('watchMessage').textContent = 'Enter a valid NSE symbol.'; return;
+    }
+    if (!watched.has(sym)) toggleWatch(sym);
+    $('watchSymbol').value = '';
+    $('watchMessage').textContent = sym + ' is on your watchlist.';
+    notify();
+  }
+  $('watchAdd').addEventListener('click', addWatch);
+  $('watchSymbol').addEventListener('keydown', e => { if (e.key === 'Enter') addWatch(); });
+  renderWatchlist();
   $('openStock').addEventListener('click', () => {
     if (!selected) return;
-    document.querySelector('.tab-btn[data-tab="basic"]').click();
-    $('symbolInput').value = selected;
-    window.ScorecardApp.searchStock(selected);
+    openAnalysis(selected);
   });
   const presets = {
     breakout: {baseFilter:'Breakout'}, base: {baseFilter:'Base'},
@@ -161,6 +231,34 @@
     details.className = 'overlay-details'; summary.textContent = 'Chart overlays';
     overlay.before(details); details.append(summary, overlay);
   }
+  const tabs = [...document.querySelectorAll('.tab-btn[data-tab]')];
+  document.querySelector('.tab-nav').setAttribute('role', 'tablist');
+  function syncTabs() {
+    tabs.forEach(tab => {
+      const name = tab.dataset.tab, active = tab.classList.contains('active');
+      tab.id = 'nav-' + name;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(active));
+      tab.setAttribute('aria-controls', 'tab-' + name);
+      tab.tabIndex = active ? 0 : -1;
+      const panel = $('tab-' + name);
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', tab.id);
+    });
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', syncTabs);
+    tab.addEventListener('keydown', e => {
+      let next;
+      if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') next = (i + tabs.length - 1) % tabs.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabs.length - 1;
+      else return;
+      e.preventDefault(); tabs[next].click(); tabs[next].focus();
+    });
+  });
+  syncTabs();
   window.addEventListener('resize', draw);
   theme(!!read('nse_theme', false));
   window.ScanDashboard = {matches, toggleWatch, isWatched: s => watched.has(s), update, select, get selected() { return selected; }};

@@ -116,6 +116,9 @@
 
   function renderTable() {
     if (!tbody) return;
+    const focusedRow = document.activeElement && document.activeElement.closest('#scanTable tbody tr[data-sym]');
+    const focusedSymbol = focusedRow && focusedRow.dataset.sym;
+    const focusStar = focusedRow && document.activeElement.classList.contains('star-btn');
     const keyFn = SORT_KEYS[sortCol] || SORT_KEYS.final;
 
     const list = filteredResults()
@@ -172,6 +175,10 @@
       });
     });
 
+    if (focusedSymbol) {
+      const row = Array.from(tbody.querySelectorAll('tr[data-sym]')).find(tr => tr.dataset.sym === focusedSymbol);
+      if (row) (focusStar ? row.querySelector('.star-btn') : row).focus({preventScroll:true});
+    }
     updateSortIndicators();
   }
 
@@ -283,10 +290,12 @@
             symbol: sym,
             price: analysis.metrics.price,
             ...sc,
+            conditions: app.checklistData.map(it => ({id: it.id, met: !!analysis.auto[it.id]})),
             ttCount: baseInfo.ttDetails ? baseInfo.ttDetails.count : 0,
             baseStatus: baseInfo.active ? "Base" : (baseInfo.lastBreakout ? (baseInfo.lastBreakout.vol ? "Breakout" : "Weak BO") : "—"),
             breakoutAge: baseInfo.lastBreakout ? data.rows.length - 1 - baseInfo.lastBreakout.bar : null,
             deliveryPct: delInfo && delInfo.deliveryPct != null ? delInfo.deliveryPct : null,
+            deliveryTradeDate: delInfo && delInfo.tradeDate ? delInfo.tradeDate : null,
             bulkRecent: !!(delInfo && delInfo.bulkRecent),
             bulkSide: (delInfo && delInfo.bulk && delInfo.bulk.side) ? delInfo.bulk.side : null,
             instPass: baseInfo.instPass != null ? baseInfo.instPass : 0,
