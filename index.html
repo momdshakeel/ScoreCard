@@ -184,7 +184,7 @@
   #chartPopup .pp-badge.hvy { background:#2962FF; color:#fff; }
   #chartPopup .pp-badge.hvq { background:#00B0FF; color:#fff; }
 </style>
-<link rel="stylesheet" href="dashboard.css?v=4" />
+<link rel="stylesheet" href="dashboard.css?v=5" />
 </head>
 <body>
 <div class="container" id="app">
@@ -302,15 +302,16 @@
       <section class="setup-panel"><h4>Eligibility checks</h4><div id="setupGates"></div></section>
     </div>
     <details class="setup-method"><summary>Scoring formula and thresholds</summary>
-      <p>Setup score = 25% trend + 25% relative strength + 20% base/VCP + 15% breakout volume + 15% risk and liquidity. Each component is scaled to 0–100. Missing components contribute zero and prevent a complete rating.</p>
+      <p>Setup score = 15% trend + 10% Weinstein stage + 25% relative strength + 20% base/VCP + 15% breakout volume + 15% risk and liquidity. Each component is scaled to 0–100. Missing components contribute zero and prevent a complete rating.</p>
       <ul>
         <li><b>Trend</b> — Seven price and moving-average conditions, scored as passed / 7.</li>
+        <li><b>Weinstein stage</b> — Stage 2 scores 85, or 100 with volume confirmation, and 65 when late. Stages 1, 3 and 4 score 35, 20 and 0.</li>
         <li><b>Relative strength</b> — Stock return minus Nifty return over 63, 126 and 252 aligned sessions, weighted 50%, 30% and 20%. Zero excess scores 50, +15 percentage points scores 100.</li>
         <li><b>Base / VCP</b> — Ready VCP scores 100. Contracting patterns score up to 75, active bases 55 and confirmed breakouts without a contracting pattern 65.</li>
         <li><b>Breakout volume</b> — Uses the volume breakout score for confirmed events. Weak events are capped at 45 and failed or absent events score zero.</li>
         <li><b>Risk and liquidity</b> — Equal thirds for turnover, EMA50 distance in ATR units and pivot distance. Eligibility requires turnover ≥ ₹5 crore, ATR distance ≤ 7 and pivot distance from −10% to +5%.</li>
       </ul>
-      <p>Strong setup requires 80+, a confirmed breakout and all eligibility checks, including positive relative strength, at least 5/7 trend checks and no failed breakout. Watch starts at 70. Scores are screening heuristics and have not been validated as probabilities or backtested returns.</p>
+      <p>Strong setup requires 80+, a confirmed breakout and all eligibility checks, including Weinstein Stage 2, positive relative strength, at least 5/7 trend checks and no failed breakout. Watch starts at 70. Scores are screening heuristics and have not been validated as probabilities or backtested returns.</p>
     </details>
     <details class="legacy-analytics"><summary>Checklist scoring and legacy analytics</summary>
     <p class="scan-note">These values follow the editable Basic Checklist. The automated setup score above uses market data.</p>
@@ -513,6 +514,7 @@
       <label>Base <select id="baseFilter"><option value="">All</option><option>Breakout</option><option>Base</option><option>Weak BO</option><option>—</option></select></label>
       <label>Delivery <select id="deliveryFilter"><option value="">Any</option><option value="50">≥ 50%</option><option value="70">≥ 70%</option><option value="missing">Unavailable</option></select></label>
       <label>Trend <select id="trendFilter"><option value="">Any</option><option value="8">8/8</option><option value="7">≥ 7/8</option></select></label>
+      <label>Weinstein stage <select id="stageFilter"><option value="">Any</option><option value="1">Stage 1 · Basing</option><option value="2">Stage 2 · Advancing</option><option value="3">Stage 3 · Topping</option><option value="4">Stage 4 · Declining</option><option value="unknown">Unclassified</option></select></label>
       <label>Setup score ≥ <input id="qualityMin" type="number" min="0" max="100" value="0" /></label>
       <label>Setup rating <select id="qualityFilter"><option value="">Any</option><option>Strong setup</option><option>Watch</option><option>Developing</option><option>Filtered out</option><option>Incomplete data</option></select></label>
       <label>Volume breakout <select id="volumeFilter"><option value="">Any</option><option value="confirmed">Confirmed / strong</option><option>Strong Breakout</option><option>Weak Breakout</option><option>Failed Breakout</option></select></label>
@@ -538,6 +540,7 @@
             <th data-sort="final">Final % <span class="sort-arrow">↕</span></th>
             <th data-sort="quality" title="Automated setup score out of 100">Setup <span class="sort-arrow">↕</span></th>
             <th data-sort="tt" title="Minervini Trend Template conditions passed out of eight">Trend T. <span class="sort-arrow">↕</span></th>
+            <th data-sort="stage" title="Weinstein stage from weekly prices">Stage <span class="sort-arrow">↕</span></th>
             <th data-sort="base">Base <span class="sort-arrow">↕</span></th>
             <th data-sort="volume" title="Volume breakout score and status">Vol BO <span class="sort-arrow">↕</span></th>
             <th data-sort="vcp" title="Volatility Contraction Pattern score">VCP <span class="sort-arrow">↕</span></th>
@@ -575,8 +578,9 @@
 
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script src="patterns.js?v=1"></script>
-<script src="scoring.js?v=1"></script>
+<script src="scoring.js?v=2"></script>
 <script src="chart-timeframes.js?v=1"></script>
+<script src="weinstein.js?v=1"></script>
 
 <script>
 (function () {
@@ -977,20 +981,7 @@
     const bucket = atrBucket(atrMultiple);
     const distPct = (close - e50v) / e50v;
     const high52 = Math.max.apply(null, rows.slice(-252).map(r => r.h));
-    const weekly = toWeekly(rows);
-    const wc = weekly.map(r => r.c);
-    const j = wc.length - 1;
-    let w = null;
-    if (j >= 35) {
-      const wma30 = sma(wc, 30);
-      const ma30 = wma30[j];
-      const rising = wma30[j - 4] != null && ma30 > wma30[j - 4];
-      let weeks = 0;
-      for (let k = j; k >= 0 && wma30[k] != null; k--) {
-        if (wc[k] > wma30[k]) weeks++; else break;
-      }
-      w = { ma30, rising, weeks, dist: (wc[j] - ma30) / ma30, stage2: wc[j] > ma30 && rising };
-    }
+    const stage = window.Weinstein.classify(rows);
     const auto = {
       a1: e200v != null && close > e200v && e50[last] > e200v,
       a2: e10[last] != null && e20[last] != null && e50[last] != null && e200v != null &&
@@ -1006,17 +997,16 @@
       b1: bucket === '0-3' || bucket === '3-5',
       b2: atrMultiple != null && atrMultiple <= 7,
       b3: atrMultiple != null && atrMultiple <= 7 && distPct <= 0.30 && close >= 0.70 * high52,
-      c1: !!w && w.stage2,
-      c2: !!w && w.stage2 && w.weeks <= 52,
-      c3: !!w && w.dist <= 0.30
+      c1: stage.stage === 2,
+      c2: stage.stage === 2 && stage.weeks <= 52,
+      c3: stage.stage === 2 && stage.distancePct <= 30
     };
     return {
-      auto, bucket,
+      auto, bucket, stage,
       series: { ema10: e10, ema20: e20, ema50: e50, ema200: e200, atr: atrArr, rsi: rsiArr, mfi: mfiArr, macd, signal, hist },
       metrics: { price: close, rsi: rsiV, mfi: mfiV, macd: macdV, macdSignal: sigV, hist: histV,
         atr: atrV, atrMultiple, ema50: e50v, ema200: e200v, distPct,
-        stage: w ? (w.stage2 ? 'Stage 2' : 'Not Stage 2') : 'n/a',
-        stageWeeks: w ? w.weeks : null, high52 }
+        stage: stage.label, stageNumber:stage.stage, stageWeeks: stage.weeks, high52 }
     };
   }
 
@@ -1092,7 +1082,7 @@
       { k: 'MACD', v: m.macd != null ? m.macd.toFixed(2) : '—', c: cls(m.macd) },
       { k: 'ATR ×MA', v: m.atrMultiple != null ? m.atrMultiple.toFixed(2) + 'x' : '—', c: m.atrMultiple <= 5 ? 'pos' : (m.atrMultiple > 7 ? 'neg' : 'neu') },
       { k: '50EMA Dist', v: (m.distPct * 100).toFixed(1) + '%', c: cls(m.distPct) },
-      { k: 'Stage', v: m.stage, c: m.stage === 'Stage 2' ? 'pos' : 'neg' }
+      { k: 'Stage', v: m.stage, c: m.stageNumber ? 'stage-' + m.stageNumber : 'neu' }
     ];
     metricsGrid.innerHTML = items.map(i =>
       '<div class="metric"><div class="k">' + i.k + '</div><div class="v ' + i.c + '">' + i.v + '</div></div>'
@@ -2082,7 +2072,7 @@
         lastBaseInfo = detectBase(rows, benchmarkCloses, benchmarkRows);
         lastPatterns = window.NSEPatterns.analyzePatterns(rows, lastBaseInfo);
         document.dispatchEvent(new CustomEvent('stock-analyzed', {detail:{symbol:sym, name:meta?.longName || meta?.shortName || ''}}));
-        const setup = window.NSEScoring.scoreSetup(rows, res, lastBaseInfo, lastPatterns, benchmarkRows);
+    const setup = window.NSEScoring.scoreSetup(rows, res, lastBaseInfo, lastPatterns, benchmarkRows, res.stage);
         document.dispatchEvent(new CustomEvent('setup-scored', {detail:{symbol:sym, setup}}));
         renderChart();
         renderVCPInfo(lastBaseInfo);
@@ -2353,9 +2343,9 @@
   setInterval(() => { if (!document.hidden) ensureDeliveryData(true); }, 30 * 60000);
 })();
 </script>
-<script src="dashboard.js?v=2"></script>
-<script src="scoring-ui.js"></script>
+<script src="dashboard.js?v=3"></script>
+<script src="scoring-ui.js?v=2"></script>
 <script src="fundamentals.js?v=5"></script>
-<script src="scan.js?v=4"></script>
+<script src="scan.js?v=5"></script>
 </body>
 </html>

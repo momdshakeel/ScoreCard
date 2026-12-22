@@ -8,7 +8,7 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
   };
   const watched = new Set(read('nse_watchlist_v1', []));
-  const fields = ['resultSearch','baseFilter','deliveryFilter','trendFilter','volumeFilter','vcpFilter','qualityMin','qualityFilter','watchOnly'];
+  const fields = ['resultSearch','baseFilter','deliveryFilter','trendFilter','stageFilter','volumeFilter','vcpFilter','qualityMin','qualityFilter','watchOnly'];
   let selected = null, requestId = 0, previewRows = null, lastResults = [], lastSignalResult = null;
   const cache = new Map();
   const notify = () => document.dispatchEvent(new Event('scan-filters-changed'));
@@ -26,6 +26,7 @@
     const query = $('resultSearch').value.trim().toUpperCase();
     const base = $('baseFilter').value, delivery = $('deliveryFilter').value;
     const trend = $('trendFilter').value;
+    const stage = $('stageFilter').value;
     const volume = $('volumeFilter').value, vcp = $('vcpFilter').value;
     const vp = r.patterns?.volume, cp = r.patterns?.vcp;
     const volumeOK = !volume || (volume === 'confirmed'
@@ -33,7 +34,9 @@
     const vcpOK = !vcp || (vcp === 'ready' ? !!cp?.ready : cp?.score != null && cp.score >= Number(vcp));
     return (!query || r.symbol.includes(query)) && (!base || r.baseStatus === base)
       && (!delivery || (delivery === 'missing' ? r.deliveryPct == null : r.deliveryPct != null && r.deliveryPct >= Number(delivery)))
-      && (!trend || r.ttCount >= Number(trend)) && volumeOK && vcpOK
+      && (!trend || r.ttCount >= Number(trend))
+      && (!stage || (!!r.stage && (stage === 'unknown' ? r.stage.stage == null : r.stage.stage === Number(stage))))
+      && volumeOK && vcpOK
       && (!Number($('qualityMin').value) || (r.setup != null && r.setup.score >= Number($('qualityMin').value)))
       && (!$('qualityFilter').value || r.setup?.status === $('qualityFilter').value)
       && (!$('watchOnly').checked || watched.has(r.symbol));
@@ -65,6 +68,8 @@
     $('previewSymbol').textContent = r.symbol + (r.price != null ? ' · ₹' + r.price.toFixed(2) : '');
     $('previewSignals').innerHTML = [
       ['Final score', r.finalScore + '%'], ['Trend Template', r.ttCount + '/8'],
+      ['Weinstein stage', r.stage ? r.stage.label + (r.stage.phase ? ' · ' + r.stage.phase : '') : 'Rescan required'],
+      ['Stage evidence', r.stage?.confidence == null ? '—' : r.stage.confidence + '/100' + (r.stage.provisional ? ' · Current week' : '')],
       ['Setup quality', r.setup ? r.setup.score + '/100 · ' + r.setup.status : 'Rescan required'],
       ['Base', r.baseStatus], ['Delivery', r.deliveryPct == null ? 'Unavailable' : r.deliveryPct.toFixed(1) + '%'],
       ['Volume breakout', r.patterns?.volume ? r.patterns.volume.status + ' · ' + (r.patterns.volume.score ?? '—') + '/100' : 'Rescan required'],

@@ -23,6 +23,7 @@
     final:    r => (r.finalScore != null ? r.finalScore : -1),
     quality:  r => (r.setup != null ? r.setup.score : -1),
     tt:       r => (r.ttCount != null ? r.ttCount : -1),
+    stage:    r => r.stage?.stage ?? -1,
     base:     r => (BASE_RANK[r.baseStatus] || 0),
     volume:   r => r.patterns?.volume?.score ?? -1,
     vcp:      r => r.patterns?.vcp?.score ?? -1,
@@ -169,6 +170,7 @@
         <td><span class="score-meter ${cls}" style="--score:${r.finalScore}%"><span>${r.finalScore}%</span></span></td>
         <td><span class="pattern-cell"><b>${r.setup ? r.setup.score + '/100' : '—'}</b><small class="pattern-tag ${r.setup?.status === 'Strong setup' ? 'pass' : r.setup?.status === 'Filtered out' ? 'fail' : 'na'}">${r.setup?.status || 'Rescan'}</small></span></td>
         <td>${r.ttCount}/8</td>
+        <td>${r.stage ? `<span class="stage-badge stage-${r.stage.stage || 'unknown'}" title="Evidence score: ${r.stage.confidence ?? '—'}/100">${r.stage.label}</span><small class="stage-detail">${r.stage.phase || 'Unclassified'}${r.stage.volumeConfirmed ? ' · Vol ✓' : ''}${r.stage.provisional ? ' · Partial week' : ''}</small>` : '<span class="stage-badge stage-unknown">Rescan</span>'}</td>
         <td>${r.baseStatus === 'Breakout' && r.breakoutAge != null && r.breakoutAge <= 5
           ? '<span class="inst-badge pass">Fresh BO</span>' : r.baseStatus}</td>
         <td>${patternCell(r.patterns?.volume, 'volume')}</td>
@@ -177,7 +179,7 @@
         <td>${bulkCell}</td>
         <td>${r.instPass != null ? r.instPass : "—"}/${r.instAvailable != null ? r.instAvailable : 5}</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="14" style="text-align:center;padding:18px;">No stocks match the current filters.</td></tr>`;
+    }).join("") || `<tr><td colspan="15" style="text-align:center;padding:18px;">No stocks match the current filters.</td></tr>`;
 
     window.ScanDashboard.update(results, list);
 
@@ -228,7 +230,7 @@
 
   function exportCSV() {
     const keyFn = SORT_KEYS[sortCol] || SORT_KEYS.final;
-    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Setup score","Setup rating","Trend Template","Base","Volume BO score","Volume BO status","RVOL","VCP score","VCP status","VCP pivot","VCP contractions %","Delivery %","Bulk Deal","Institutional"]];
+    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Setup score","Setup rating","Trend Template","Weinstein stage","Stage phase","Stage confidence","Stage volume confirmed","Base","Volume BO score","Volume BO status","RVOL","VCP score","VCP status","VCP pivot","VCP contractions %","Delivery %","Bulk Deal","Institutional"]];
     filteredResults()
       .sort((a, b) => {
         const ka = keyFn(a), kb = keyFn(b);
@@ -244,7 +246,8 @@
         r.price != null ? r.price.toFixed(2) : "",
         r.basicPercent, r.weighted, r.finalScore,
         r.setup?.score ?? "", r.setup?.status ?? "",
-        r.ttCount + "/8", r.baseStatus,
+        r.ttCount + "/8", r.stage?.label ?? "", r.stage?.phase ?? "", r.stage?.confidence ?? "",
+        r.stage ? String(r.stage.volumeConfirmed) : "", r.baseStatus,
         r.patterns?.volume?.score ?? "", r.patterns?.volume?.status ?? "",
         r.patterns?.volume?.rvol?.toFixed(2) ?? "", r.patterns?.vcp?.score ?? "",
         r.patterns?.vcp?.status ?? "", r.patterns?.vcp?.pivot?.toFixed(2) ?? "",
@@ -322,7 +325,7 @@
             symbol: sym,
             price: analysis.metrics.price,
             ...sc,
-            patterns, setup,
+            patterns, setup, stage:analysis.stage,
             conditions: app.checklistData.map(it => ({id: it.id, met: !!analysis.auto[it.id]})),
             ttCount: baseInfo.ttDetails ? baseInfo.ttDetails.count : 0,
             baseStatus: baseInfo.active ? "Base" : (baseInfo.lastBreakout ? (baseInfo.lastBreakout.vol ? "Breakout" : "Weak BO") : "—"),

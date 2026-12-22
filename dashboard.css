@@ -217,6 +217,16 @@ html[data-theme="dark"] .fund-dialog .fund-negative { color:#ff8994; }
 @media (max-width:390px) {
   .fund-dialog .fund-metrics, .fund-dialog .fund-growth { grid-template-columns:1fr; }
 }
+.stage-badge { display:inline-block; border-radius:6px; padding:2px 6px; font-weight:700; white-space:nowrap; }
+.stage-detail { display:block; color:var(--muted); font-size:.68rem; margin-top:2px; }
+.stage-1 { color:#805b00; }
+.stage-2 { color:var(--green); }
+.stage-3 { color:#a4470b; }
+.stage-4 { color:#b42332; }
+.stage-unknown { color:var(--muted); }
+html[data-theme="dark"] .stage-1 { color:#f4cb62; }
+html[data-theme="dark"] .stage-3 { color:#ffad70; }
+html[data-theme="dark"] .stage-4 { color:#ff8994; }
 .symbol-link { background:none; border:0; padding:0; color:var(--accent); font:inherit; font-weight:700; cursor:pointer; text-decoration:underline; }
 .symbol-link:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 @media (max-width:600px) { .fund-dialog { padding:12px; } }

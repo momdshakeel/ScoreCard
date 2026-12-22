@@ -2,7 +2,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const weights = window.NSEScoring.weights;
-  const labels = {trend:'Trend structure', relative:'Relative strength', setup:'Base / VCP',
+  const labels = {trend:'Trend structure', stage:'Weinstein stage', relative:'Relative strength', setup:'Base / VCP',
     volume:'Breakout volume', risk:'Risk & liquidity'};
   const make = (tag, cls, text) => {
     const el = document.createElement(tag);

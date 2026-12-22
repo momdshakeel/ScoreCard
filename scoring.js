@@ -7,8 +7,8 @@
   'use strict';
   const clamp = n => Math.max(0, Math.min(100, n));
   const finite = n => typeof n === 'number' && Number.isFinite(n);
-  const weights = {trend:25, relative:25, setup:20, volume:15, risk:15};
-  const labels = {trend:'Trend structure', relative:'Relative strength', setup:'Base / VCP',
+  const weights = {trend:15, stage:10, relative:25, setup:20, volume:15, risk:15};
+  const labels = {trend:'Trend structure', stage:'Weinstein stage', relative:'Relative strength', setup:'Base / VCP',
     volume:'Breakout volume', risk:'Risk & liquidity'};
 
   function relativeStrength(rows, benchmark) {
@@ -28,7 +28,7 @@
     return 0.5*excess[0] + 0.3*excess[1] + 0.2*excess[2];
   }
 
-  function scoreSetup(rows, analysis, base, patterns, benchmark) {
+  function scoreSetup(rows, analysis, base, patterns, benchmark, stage = analysis?.stage) {
     const tt = base && base.ttDetails;
     const trend = tt && rows.length >= 253
       ? ['c1','c2','c3','c4','c5','c6','c7'].filter(k => tt[k]).length : null;
@@ -56,6 +56,9 @@
       : null;
     const values = {
       trend:trend == null ? null : 100*trend/7,
+      stage:stage?.stage == null ? null : stage.stage === 2
+        ? (stage.phase === 'Late' ? 65 : stage.volumeConfirmed ? 100 : 85)
+        : ({1:35,3:20,4:0}[stage.stage] ?? null),
       relative:rs == null ? null : clamp(50 + rs * (50/15)),
       setup, volume, risk
     };
@@ -65,6 +68,7 @@
     }));
     const score = Math.round(components.reduce((s,c) => s+c.points,0));
     const gates = [
+      {label:'Weinstein Stage 2', pass:stage?.stage == null ? null : stage.stage === 2},
       {label:'Trend ≥ 5/7', pass:trend == null ? null : trend >= 5},
       {label:'Positive relative strength', pass:rs == null ? null : rs > 0},
       {label:'20-day turnover ≥ ₹5 crore', pass:finite(turnover) ? turnover >= 5e7 : null},
@@ -80,7 +84,7 @@
       : score >= 80 && confirmed ? 'Strong setup'
       : score >= 70 ? 'Watch' : score >= 55 ? 'Developing' : 'Low score';
     return {score, status, components, gates, metrics:{trend, rs, atr:finite(atr) ? atr : null,
-      turnover:finite(turnover) ? turnover : null, distance, confirmed}};
+      turnover:finite(turnover) ? turnover : null, distance, confirmed, stage:stage?.stage ?? null}};
   }
   return {weights, relativeStrength, scoreSetup};
 });
