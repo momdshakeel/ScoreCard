@@ -8,7 +8,7 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
   };
   const watched = new Set(read('nse_watchlist_v1', []));
-  const fields = ['resultSearch','baseFilter','deliveryFilter','trendFilter','volumeFilter','vcpFilter','watchOnly'];
+  const fields = ['resultSearch','baseFilter','deliveryFilter','trendFilter','volumeFilter','vcpFilter','qualityMin','qualityFilter','watchOnly'];
   let selected = null, requestId = 0, previewRows = null, lastResults = [], lastSignalResult = null;
   const cache = new Map();
   const notify = () => document.dispatchEvent(new Event('scan-filters-changed'));
@@ -33,7 +33,10 @@
     const vcpOK = !vcp || (vcp === 'ready' ? !!cp?.ready : cp?.score != null && cp.score >= Number(vcp));
     return (!query || r.symbol.includes(query)) && (!base || r.baseStatus === base)
       && (!delivery || (delivery === 'missing' ? r.deliveryPct == null : r.deliveryPct != null && r.deliveryPct >= Number(delivery)))
-      && (!trend || r.ttCount >= Number(trend)) && volumeOK && vcpOK && (!$('watchOnly').checked || watched.has(r.symbol));
+      && (!trend || r.ttCount >= Number(trend)) && volumeOK && vcpOK
+      && (!Number($('qualityMin').value) || (r.setup != null && r.setup.score >= Number($('qualityMin').value)))
+      && (!$('qualityFilter').value || r.setup?.status === $('qualityFilter').value)
+      && (!$('watchOnly').checked || watched.has(r.symbol));
   }
   function toggleWatch(sym) {
     if (watched.has(sym)) watched.delete(sym); else watched.add(sym);
@@ -62,6 +65,7 @@
     $('previewSymbol').textContent = r.symbol + (r.price != null ? ' · ₹' + r.price.toFixed(2) : '');
     $('previewSignals').innerHTML = [
       ['Final score', r.finalScore + '%'], ['Trend Template', r.ttCount + '/8'],
+      ['Setup quality', r.setup ? r.setup.score + '/100 · ' + r.setup.status : 'Rescan required'],
       ['Base', r.baseStatus], ['Delivery', r.deliveryPct == null ? 'Unavailable' : r.deliveryPct.toFixed(1) + '%'],
       ['Volume breakout', r.patterns?.volume ? r.patterns.volume.status + ' · ' + (r.patterns.volume.score ?? '—') + '/100' : 'Rescan required'],
       ['RVOL', r.patterns?.volume?.rvol == null ? '—' : r.patterns.volume.rvol.toFixed(2) + 'x'],
@@ -191,7 +195,8 @@
   const presets = {
     breakout: {baseFilter:'Breakout'}, base: {baseFilter:'Base'},
     delivery: {deliveryFilter:'70'}, watch: {watchOnly:true},
-    volume: {volumeFilter:'confirmed'}, vcp: {vcpFilter:'ready'}
+    volume: {volumeFilter:'confirmed'}, vcp: {vcpFilter:'ready'},
+    strong: {qualityMin:'80', qualityFilter:'Strong setup'}
   };
   const saved = read('nse_filter_presets_v1', {});
   function snapshot() {
@@ -221,7 +226,7 @@
   }));
   $('scanThreshold').addEventListener('input', () => { $('filterPreset').value = ''; });
   $('resetFilters').addEventListener('click', () => {
-    apply({scanThreshold:80}); $('filterPreset').value = ''; notify();
+    apply({scanThreshold:0, qualityMin:0}); $('filterPreset').value = ''; notify();
   });
   $('savePreset').addEventListener('click', () => {
     const name = $('presetName').value.trim().slice(0,40);

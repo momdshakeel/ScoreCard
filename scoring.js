@@ -1,0 +1,86 @@
+/* Transparent setup ranking. Scores are heuristics, not return probabilities. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.NSEScoring = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const clamp = n => Math.max(0, Math.min(100, n));
+  const finite = n => typeof n === 'number' && Number.isFinite(n);
+  const weights = {trend:25, relative:25, setup:20, volume:15, risk:15};
+  const labels = {trend:'Trend structure', relative:'Relative strength', setup:'Base / VCP',
+    volume:'Breakout volume', risk:'Risk & liquidity'};
+
+  function relativeStrength(rows, benchmark) {
+    if (!Array.isArray(benchmark)) return null;
+    const day = t => Math.floor(t / 86400000);
+    const bench = new Map(benchmark.filter(r => finite(r.t) && r.c > 0).map(r => [day(r.t), r.c]));
+    const aligned = rows.filter(r => finite(r.t) && r.c > 0 && bench.has(day(r.t)))
+      .map(r => [r.c, bench.get(day(r.t))]);
+    if (aligned.length < 253 || !rows.length || !finite(rows.at(-1).t)) return null;
+    // Do not score against a stale benchmark.
+    if (!bench.has(day(rows.at(-1).t))) return null;
+    const last = aligned.at(-1);
+    const excess = [63,126,252].map(n => {
+      const old = aligned[aligned.length - 1 - n];
+      return 100 * ((last[0]/old[0] - 1) - (last[1]/old[1] - 1));
+    });
+    return 0.5*excess[0] + 0.3*excess[1] + 0.2*excess[2];
+  }
+
+  function scoreSetup(rows, analysis, base, patterns, benchmark) {
+    const tt = base && base.ttDetails;
+    const trend = tt && rows.length >= 253
+      ? ['c1','c2','c3','c4','c5','c6','c7'].filter(k => tt[k]).length : null;
+    const rs = relativeStrength(rows, benchmark);
+    const v = patterns && patterns.volume, p = patterns && patterns.vcp;
+    const confirmed = !!v && ['Strong Breakout','Confirmed Breakout'].includes(v.status);
+    const failed = !!v && v.status === 'Failed Breakout';
+    const atr = analysis?.metrics?.atrMultiple;
+    const turnover = base?.institutional?.liquidity?.avgTurnover20;
+    const pivot = (v?.bar != null ? v.pivot : null) || base?.current?.pivot ||
+      (p?.contractions?.length >= 2 ? p.pivot : null);
+    const price = analysis?.metrics?.price;
+    const distance = pivot > 0 && finite(price) ? 100 * (price / pivot - 1) : null;
+    let setup = null;
+    if (p && p.available) {
+      setup = p.ready ? 100 : p.contractions.length >= 2 ? Math.min(p.score || 0, 75)
+        : base?.active ? 55 : confirmed ? 65 : 0;
+    }
+    const volume = v && v.available ? confirmed ? v.score
+      : v.status === 'Weak Breakout' ? Math.min(v.score || 0, 45) : 0 : null;
+    const risk = finite(atr) && finite(turnover) && distance != null
+      ? (turnover >= 5e7 ? 100 : turnover >= 1e7 ? 50 : 0) / 3
+        + (atr <= 3 ? 100 : atr <= 5 ? 75 : atr <= 7 ? 40 : 0) / 3
+        + (distance >= -5 && distance <= 5 ? 100 : distance >= -10 && distance <= 10 ? 50 : 0) / 3
+      : null;
+    const values = {
+      trend:trend == null ? null : 100*trend/7,
+      relative:rs == null ? null : clamp(50 + rs * (50/15)),
+      setup, volume, risk
+    };
+    const components = Object.entries(weights).map(([key, weight]) => ({
+      key, label:labels[key], weight, value:values[key] == null ? null : Math.round(values[key]),
+      points:values[key] == null ? 0 : weight * clamp(values[key])/100
+    }));
+    const score = Math.round(components.reduce((s,c) => s+c.points,0));
+    const gates = [
+      {label:'Trend ≥ 5/7', pass:trend == null ? null : trend >= 5},
+      {label:'Positive relative strength', pass:rs == null ? null : rs > 0},
+      {label:'20-day turnover ≥ ₹5 crore', pass:finite(turnover) ? turnover >= 5e7 : null},
+      {label:'Distance from EMA50 ≤ 7 ATR', pass:finite(atr) ? atr <= 7 : null},
+      {label:'No failed breakout', pass:v && v.available ? !failed : null},
+      {label:'Valid pivot within −10% to +5%', pass:distance == null
+        ? (p?.available && base?.ttDetails && finite(price) ? false : null)
+        : distance >= -10 && distance <= 5}
+    ];
+    const incomplete = gates.some(g => g.pass == null) || components.some(c => c.value == null);
+    const blocked = gates.some(g => g.pass === false);
+    const status = blocked ? 'Filtered out' : incomplete ? 'Incomplete data'
+      : score >= 80 && confirmed ? 'Strong setup'
+      : score >= 70 ? 'Watch' : score >= 55 ? 'Developing' : 'Low score';
+    return {score, status, components, gates, metrics:{trend, rs, atr:finite(atr) ? atr : null,
+      turnover:finite(turnover) ? turnover : null, distance, confirmed}};
+  }
+  return {weights, relativeStrength, scoreSetup};
+});

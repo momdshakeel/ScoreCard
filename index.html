@@ -287,7 +287,29 @@
   </div>
 
   <div id="tab-advanced" class="tab-content">
-    <h3 style="margin-bottom:20px;color:#102a4b;"><i class="fas fa-microchip" style="color:#1a6ed8;"></i> Advanced Scoring &amp; Analytics</h3>
+    <h3 class="analytics-title">Advanced Scoring &amp; Analytics</h3>
+    <section class="setup-overview" aria-label="Setup quality">
+      <div><span class="setup-eyebrow">Automated daily-bar model</span><h4 id="setupSymbol">Analyze a stock to begin</h4>
+        <p id="setupStatus">Search a symbol or open a scanner result.</p></div>
+      <div class="setup-number"><strong id="setupScore">—</strong><span>/ 100</span></div>
+    </section>
+    <div class="setup-layout">
+      <section class="setup-panel"><h4>Score breakdown</h4><div id="setupComponents"></div></section>
+      <section class="setup-panel"><h4>Eligibility checks</h4><div id="setupGates"></div></section>
+    </div>
+    <details class="setup-method"><summary>Scoring formula and thresholds</summary>
+      <p>Setup score = 25% trend + 25% relative strength + 20% base/VCP + 15% breakout volume + 15% risk and liquidity. Each component is scaled to 0–100. Missing components contribute zero and prevent a complete rating.</p>
+      <ul>
+        <li><b>Trend</b> — Seven price and moving-average conditions, scored as passed / 7.</li>
+        <li><b>Relative strength</b> — Stock return minus Nifty return over 63, 126 and 252 aligned sessions, weighted 50%, 30% and 20%. Zero excess scores 50, +15 percentage points scores 100.</li>
+        <li><b>Base / VCP</b> — Ready VCP scores 100. Contracting patterns score up to 75, active bases 55 and confirmed breakouts without a contracting pattern 65.</li>
+        <li><b>Breakout volume</b> — Uses the volume breakout score for confirmed events. Weak events are capped at 45 and failed or absent events score zero.</li>
+        <li><b>Risk and liquidity</b> — Equal thirds for turnover, EMA50 distance in ATR units and pivot distance. Eligibility requires turnover ≥ ₹5 crore, ATR distance ≤ 7 and pivot distance from −10% to +5%.</li>
+      </ul>
+      <p>Strong setup requires 80+, a confirmed breakout and all eligibility checks, including positive relative strength, at least 5/7 trend checks and no failed breakout. Watch starts at 70. Scores are screening heuristics and have not been validated as probabilities or backtested returns.</p>
+    </details>
+    <details class="legacy-analytics"><summary>Checklist scoring and legacy analytics</summary>
+    <p class="scan-note">These values follow the editable Basic Checklist. The automated setup score above uses market data.</p>
     <div class="analytics-grid">
       <div class="analytics-card">
         <h3><i class="fas fa-weight-scale"></i> Weighted Score</h3>
@@ -348,6 +370,7 @@
       <div class="detail-row"><span class="detail-label">🎯 Confluence Bonus Applied</span><span class="detail-value" id="confluenceApplied">No</span></div>
       <div class="detail-row"><span class="detail-label">🏆 Final Advanced Score</span><span class="detail-value" id="finalAdvancedScore" style="font-size:1.2rem;color:#1a6ed8;">0%</span></div>
     </div>
+    </details>
   </div>
 
   <div id="tab-chart" class="tab-content">
@@ -444,7 +467,7 @@
       <div id="watchItems"></div>
     </details>
     <div class="scan-controls">
-      <label>Min Final Score: <input type="number" id="scanThreshold" value="80" min="0" max="100"></label>
+      <label>Min Checklist Score: <input type="number" id="scanThreshold" value="0" min="0" max="100"></label>
       <button id="scanStartBtn" class="tf-btn active"><i class="fas fa-play"></i> Start Scan</button>
       <button id="scanStopBtn" class="tf-btn" disabled><i class="fas fa-stop"></i> Stop</button>
       <button id="scanExportBtn" class="tf-btn"><i class="fas fa-download"></i> Export CSV</button>
@@ -457,9 +480,11 @@
       <label>Base <select id="baseFilter"><option value="">All</option><option>Breakout</option><option>Base</option><option>Weak BO</option><option>—</option></select></label>
       <label>Delivery <select id="deliveryFilter"><option value="">Any</option><option value="50">≥ 50%</option><option value="70">≥ 70%</option><option value="missing">Unavailable</option></select></label>
       <label>Trend <select id="trendFilter"><option value="">Any</option><option value="8">8/8</option><option value="7">≥ 7/8</option></select></label>
+      <label>Setup score ≥ <input id="qualityMin" type="number" min="0" max="100" value="0" /></label>
+      <label>Setup rating <select id="qualityFilter"><option value="">Any</option><option>Strong setup</option><option>Watch</option><option>Developing</option><option>Filtered out</option><option>Incomplete data</option></select></label>
       <label>Volume breakout <select id="volumeFilter"><option value="">Any</option><option value="confirmed">Confirmed / strong</option><option>Strong Breakout</option><option>Weak Breakout</option><option>Failed Breakout</option></select></label>
       <label>VCP <select id="vcpFilter"><option value="">Any</option><option value="ready">VCP Ready</option><option value="70">Score ≥ 70</option></select></label>
-      <label>Preset <select id="filterPreset"><option value="">Custom</option><option value="breakout">Breakouts</option><option value="volume">Confirmed volume</option><option value="vcp">VCP ready</option><option value="base">Bases</option><option value="delivery">High delivery</option><option value="watch">Watchlist</option></select></label>
+      <label>Preset <select id="filterPreset"><option value="">Custom</option><option value="strong">Strong setups</option><option value="breakout">Breakouts</option><option value="volume">Confirmed volume</option><option value="vcp">VCP ready</option><option value="base">Bases</option><option value="delivery">High delivery</option><option value="watch">Watchlist</option></select></label>
       <label><input id="watchOnly" type="checkbox" /> Watchlist only</label>
       <button class="dash-button" id="resetFilters" type="button">Reset filters</button>
       <button class="dash-button" id="compactToggle" type="button" aria-pressed="false">Compact view</button>
@@ -478,6 +503,7 @@
             <th data-sort="basic">Basic % <span class="sort-arrow">↕</span></th>
             <th data-sort="weighted">Weighted % <span class="sort-arrow">↕</span></th>
             <th data-sort="final">Final % <span class="sort-arrow">↕</span></th>
+            <th data-sort="quality" title="Automated setup score out of 100">Setup <span class="sort-arrow">↕</span></th>
             <th data-sort="tt" title="Minervini Trend Template conditions passed out of eight">Trend T. <span class="sort-arrow">↕</span></th>
             <th data-sort="base">Base <span class="sort-arrow">↕</span></th>
             <th data-sort="volume" title="Volume breakout score and status">Vol BO <span class="sort-arrow">↕</span></th>
@@ -516,6 +542,7 @@
 
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script src="patterns.js?v=1"></script>
+<script src="scoring.js?v=1"></script>
 
 <script>
 (function () {
@@ -1898,6 +1925,7 @@
     if (!q) { setStatus('Enter a symbol first.', 'error'); return; }
     if (!/^[A-Z0-9&.\-^]{1,20}$/.test(q)) { setStatus('Invalid symbol format.', 'error'); return; }
     searchBtn.disabled = true;
+    document.dispatchEvent(new Event('setup-clear'));
     metricsGrid.innerHTML = '';
     setStatus('Fetching data…', '');
     const candidates = (q.includes('.') || q.startsWith('^')) ? [q] : [q + '.NS', q + '.BO'];
@@ -1944,6 +1972,8 @@
         }
         lastBaseInfo = detectBase(rows, benchmarkCloses, benchmarkRows);
         lastPatterns = window.NSEPatterns.analyzePatterns(rows, lastBaseInfo);
+        const setup = window.NSEScoring.scoreSetup(rows, res, lastBaseInfo, lastPatterns, benchmarkRows);
+        document.dispatchEvent(new CustomEvent('setup-scored', {detail:{symbol:sym, setup}}));
         renderChart();
         renderVCPInfo(lastBaseInfo);
         renderPatternInfo(lastPatterns);
@@ -2150,6 +2180,7 @@
   getAllIds().forEach(id => checkboxes[id].addEventListener('change', updateAll));
   document.getElementById('atrMultipleSelect').addEventListener('change', updateAll);
   document.getElementById('resetBtn').addEventListener('click', function () {
+    document.dispatchEvent(new Event('setup-clear'));
     getAllIds().forEach(id => {
       checkboxes[id].checked = false;
       const b = document.getElementById('auto-' + id);
@@ -2202,6 +2233,7 @@
 })();
 </script>
 <script src="dashboard.js"></script>
+<script src="scoring-ui.js"></script>
 <script src="scan.js?v=3"></script>
 </body>
 </html>
