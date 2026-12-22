@@ -12,6 +12,11 @@ body { padding:clamp(8px,2vw,28px); color:var(--ink); }
 .app-heading h1 { font-size:clamp(1.35rem,2vw,1.85rem); }
 .app-heading > span { display:none; }
 .subhead { font-size:.85rem; margin-bottom:14px; }
+.delivery-freshness { display:flex; justify-content:space-between; align-items:center; gap:8px;
+  padding:8px 12px; margin:0 0 12px; border:1px solid var(--line); border-radius:9px; font-size:.85rem; }
+[data-delivery-status][data-state="ok"] { color:var(--green); }
+[data-delivery-status][data-state="warning"] { color:#b57717; font-weight:600; }
+[data-delivery-status][data-state="error"] { color:#d4585f; font-weight:600; }
 .search-card, .checklist-section, .analytics-card, .chart-wrap, .vcp-info,
 .score-panel, .search-input, .tf-btn, .sub-select { border-radius:10px; }
 .tab-nav { gap:2px; margin-bottom:18px; }

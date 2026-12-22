@@ -292,6 +292,7 @@
     }
     updateTiming();
     const timingTimer = setInterval(updateTiming, 1000);
+    await app.ensureDeliveryData();
     const benchRows = await app.getBenchmarkRows();
     const bench = benchRows ? benchRows.map(r => r.c) : null;
 

@@ -200,6 +200,10 @@
     <i class="fas fa-arrow-right" style="color:#1e6ac7;margin-right:8px;"></i>
     Analyze a stock, review its signals and chart, or scan the NSE market.
   </div>
+  <div class="delivery-freshness" role="status">
+    <span data-delivery-status>Loading NSE delivery report…</span>
+    <button id="reloadDelivery" class="dash-button" type="button">Reload report</button>
+  </div>
 
   <div class="search-card">
     <div class="search-row">
@@ -475,6 +479,7 @@
     </div>
     <div class="scan-progress" id="scanProgress" role="progressbar" aria-label="Scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="scanProgressFill"></div></div>
     <p id="scanTiming" class="scan-note"></p>
+    <p class="scan-note" data-delivery-status></p>
     <div class="dash-filters">
       <label>Search results <input id="resultSearch" type="search" placeholder="Symbol" /></label>
       <label>Base <select id="baseFilter"><option value="">All</option><option>Breakout</option><option>Base</option><option>Weak BO</option><option>—</option></select></label>
@@ -557,7 +562,7 @@
     { name: 'codetabs',     fn: u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u) }
   );
   const YAHOO_HOSTS = ['query2.finance.yahoo.com', 'query1.finance.yahoo.com'];
-  let deliveryBulkData = null;
+  let deliveryBulkData = null, deliveryLoadPromise = null, deliveryLoading = false, deliveryCheckedAt = 0;
 
   const checklistData = [
     { group: 'A', id: 'a1',  label: 'Stock must be in an uptrend', weight: 'high' },
@@ -863,6 +868,22 @@
     return { available: true, ok: above && rising && dist < 4, above, rising, distDays: dist, sma50: ma, close: closes[last] };
   }
 
+  function deliveryAge(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return null;
+    const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0,10);
+    return (Date.parse(today + 'T00:00:00Z') - Date.parse(date + 'T00:00:00Z')) / 86400000;
+  }
+  function showDeliveryFreshness(data) {
+    const age = data ? deliveryAge(data.tradeDate) : null;
+    const valid = data && data.deliveryAvailable !== false && age != null && Number.isFinite(age) && age >= 0;
+    const state = !valid ? 'error' : age > 4 ? 'warning' : 'ok';
+    const text = !valid ? 'NSE delivery data unavailable or date invalid.'
+      : 'NSE delivery trade date: ' + data.tradeDate +
+        (age > 4 ? ' · Stale (' + age + ' calendar days old). Check the updater.' : ' · Latest loaded report');
+    document.querySelectorAll('[data-delivery-status]').forEach(el => {
+      el.textContent = text; el.dataset.state = state;
+    });
+  }
   async function loadDeliveryBulkData() {
     try {
       const res = await fetch('delivery_bulk.json?t=' + Date.now(), { cache: 'no-store' });
@@ -873,7 +894,17 @@
       deliveryBulkData = null;
       console.warn('⚠️ delivery_bulk.json not available:', e.message);
     }
+    showDeliveryFreshness(deliveryBulkData);
     return deliveryBulkData;
+  }
+  function ensureDeliveryData(force = false) {
+    if (!deliveryLoadPromise || (force && !deliveryLoading)) {
+      deliveryLoading = true;
+      deliveryLoadPromise = loadDeliveryBulkData().finally(() => {
+        deliveryLoading = false; deliveryCheckedAt = Date.now();
+      });
+    }
+    return deliveryLoadPromise;
   }
   function getDeliveryInfo(symbol) {
     const base = String(symbol || '').toUpperCase().replace(/\.(NS|BO)$/i, '');
@@ -884,7 +915,9 @@
     const deliveryPct = (del && del.pct != null) ? Number(del.pct) : null;
     const deliveryQty = (del && del.qty != null) ? Number(del.qty) : null;
     const deliveryAvailable = data.deliveryAvailable !== false;
-    const bulkAvailable = data.bulkAvailable !== false;
+    const bulkDate = data.bulkTradeDate || bul?.date || null;
+    const bulkAge = deliveryAge(bulkDate);
+    const bulkAvailable = data.bulkAvailable !== false && bulkAge != null && bulkAge >= 0 && bulkAge <= 7;
     return {
       available: deliveryAvailable, tradeDate: data.tradeDate || null,
       deliveryPct, deliveryQty, deliveryOk: deliveryPct != null && deliveryPct >= 50,
@@ -2224,12 +2257,23 @@
   });
 
   window.ScorecardApp = {
-    loadDaily, analyze, detectBase, getBenchmarkCloses, getBenchmarkRows,
+    loadDaily, analyze, detectBase, getBenchmarkCloses, getBenchmarkRows, ensureDeliveryData,
     getDeliveryInfo, searchStock, checklistData, weightMap
   };
 
   updateAll();
-  loadDeliveryBulkData();
+  ensureDeliveryData();
+  document.getElementById('reloadDelivery').addEventListener('click', async function () {
+    this.disabled = true;
+    try { await ensureDeliveryData(true); } finally { this.disabled = false; }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      showDeliveryFreshness(deliveryBulkData);
+      if (Date.now() - deliveryCheckedAt > 15 * 60000) ensureDeliveryData(true);
+    }
+  });
+  setInterval(() => { if (!document.hidden) ensureDeliveryData(true); }, 30 * 60000);
 })();
 </script>
 <script src="dashboard.js"></script>
