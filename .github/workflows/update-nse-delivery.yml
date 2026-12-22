@@ -1,0 +1,39 @@
+name: Update NSE delivery data
+
+on:
+  schedule:
+    # 18:30 and 21:00 India time, Monday through Friday.
+    - cron: '0 13 * * 1-5'
+    - cron: '30 15 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nse-delivery-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Test updater
+        run: node --test tests/update-delivery.test.cjs
+      - name: Fetch latest published reports
+        run: node update-delivery.cjs
+      - name: Commit changed data
+        run: |
+          git add -- delivery_bulk.json
+          if git diff --cached --quiet -- delivery_bulk.json; then
+            echo "No data changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update NSE delivery data"
+          git push origin HEAD
