@@ -1,0 +1,10 @@
+{
+  "scope": "PPFAS selected equity schemes",
+  "schemes": [
+    {"id": "PPFCF", "name": "Parag Parikh Flexi Cap Fund"},
+    {"id": "PPTSF", "name": "Parag Parikh ELSS Tax Saver Fund"},
+    {"id": "PPLCF", "name": "Parag Parikh Large Cap Fund"}
+  ],
+  "urlTemplate": "https://amc.ppfas.com/downloads/portfolio-disclosure/{year}/{scheme}_PPFAS_Monthly_Portfolio_Report_{monthName}_{day}_{year}.xlsx",
+  "universeUrl": "https://nsearchives.nseindia.com/content/indices/ind_niftytotalmarket_list.csv"
+}

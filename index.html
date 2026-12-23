@@ -510,10 +510,12 @@
     <div class="scan-progress" id="scanProgress" role="progressbar" aria-label="Scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="scanProgressFill"></div></div>
     <p id="scanTiming" class="scan-note"></p>
     <p class="scan-note" data-delivery-status></p>
+    <p class="scan-note" id="mfStatus" aria-live="polite">Loading monthly MF holdings…</p>
     <div class="dash-filters">
       <label>Search results <input id="resultSearch" type="search" placeholder="Symbol" /></label>
       <label>Base <select id="baseFilter"><option value="">All</option><option>Breakout</option><option>Base</option><option>Weak BO</option><option>—</option></select></label>
       <label>Delivery <select id="deliveryFilter"><option value="">Any</option><option value="50">≥ 50%</option><option value="70">≥ 70%</option><option value="missing">Unavailable</option></select></label>
+      <label>MF holdings 3M <select id="mfFilter"><option value="">Any</option><option value="up">Quantity increased</option><option value="down">Quantity decreased</option><option value="new">New vs 3M ago</option></select></label>
       <label>Trend <select id="trendFilter"><option value="">Any</option><option value="8">8/8</option><option value="7">≥ 7/8</option></select></label>
       <label>Weinstein stage <select id="stageFilter"><option value="">Any</option><option value="1">Stage 1 · Basing</option><option value="2">Stage 2 · Advancing</option><option value="3">Stage 3 · Topping</option><option value="4">Stage 4 · Declining</option><option value="unknown">Unclassified</option></select></label>
       <label>RS Rating ≥ <input id="rsMin" type="number" min="0" max="99" value="0" /></label>
@@ -548,6 +550,7 @@
             <th data-sort="volume" title="Volume breakout score and status">Vol BO <span class="sort-arrow">↕</span></th>
             <th data-sort="vcp" title="Volatility Contraction Pattern score">VCP <span class="sort-arrow">↕</span></th>
             <th data-sort="delivery">Deliv % <span class="sort-arrow">↕</span></th>
+            <th data-sort="mf" title="Change in reported share quantity across covered schemes over three months, unadjusted for corporate actions">MF 3M <span class="sort-arrow">↕</span></th>
             <th data-sort="bulk">Bulk <span class="sort-arrow">↕</span></th>
             <th data-sort="inst" title="Available institutional checks passed">Inst <span class="sort-arrow">↕</span></th>
           </tr>
@@ -2379,9 +2382,10 @@
   setInterval(() => { if (!document.hidden) ensureDeliveryData(true); }, 30 * 60000);
 })();
 </script>
-<script src="dashboard.js?v=5"></script>
+<script src="mf.js?v=1"></script>
+<script src="dashboard.js?v=6"></script>
 <script src="scoring-ui.js?v=3"></script>
 <script src="fundamentals.js?v=5"></script>
-<script src="scan.js?v=6"></script>
+<script src="scan.js?v=7"></script>
 </body>
 </html>

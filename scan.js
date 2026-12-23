@@ -29,6 +29,7 @@
     volume:   r => r.patterns?.volume?.score ?? -1,
     vcp:      r => r.patterns?.vcp?.score ?? -1,
     delivery: r => (r.deliveryPct != null ? r.deliveryPct : -1),
+    mf:       r => { const m = window.NSEMF.get(r.symbol); return m?.change3mPct ?? (m?.baseline3mQty === 0 && m?.currentQty > 0 ? Infinity : -Infinity); },
     bulk:     r => (r.bulkRecent ? 100 : 0),
     inst:     r => (r.instPass != null ? r.instPass : -1)
   };
@@ -163,6 +164,9 @@
       const bulkCell = r.bulkRecent
         ? `<span class="badge good">${r.bulkSide ? r.bulkSide : 'YES'}</span>`
         : `<span>—</span>`;
+      const mf = window.NSEMF.get(r.symbol);
+      const mfTone = !mf ? '' : mf.delta3m > 0 ? 'good' : mf.delta3m < 0 ? 'bad' : '';
+      const mfCell = `<span class="badge ${mfTone}" title="Reported share quantity change over 3 months; unadjusted for corporate actions">${window.NSEMF.label(mf)}</span>`;
       return `<tr data-sym="${r.symbol}" class="${window.ScanDashboard.selected === r.symbol ? 'selected-result' : ''}">
         <td><button class="star-btn" type="button" aria-label="Toggle watchlist for ${r.symbol}" aria-pressed="${window.ScanDashboard.isWatched(r.symbol)}">${window.ScanDashboard.isWatched(r.symbol) ? '★' : '☆'}</button></td>
         <td class="sym"><button class="symbol-link" type="button" aria-label="Open chart for ${r.symbol}">${r.symbol}</button></td>
@@ -179,10 +183,11 @@
         <td>${patternCell(r.patterns?.volume, 'volume')}</td>
         <td>${patternCell(r.patterns?.vcp, 'vcp')}</td>
         <td>${delCell}</td>
+        <td>${mfCell}</td>
         <td>${bulkCell}</td>
         <td>${r.instPass != null ? r.instPass : "—"}/${r.instAvailable != null ? r.instAvailable : 5}</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="16" style="text-align:center;padding:18px;">No stocks match the current filters.</td></tr>`;
+    }).join("") || `<tr><td colspan="17" style="text-align:center;padding:18px;">No stocks match the current filters.</td></tr>`;
 
     window.ScanDashboard.update(results, list);
 
@@ -233,7 +238,7 @@
 
   function exportCSV() {
     const keyFn = SORT_KEYS[sortCol] || SORT_KEYS.final;
-    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Setup score","Setup rating","Trend Template","RS Rating","RS weighted return %","Weinstein stage","Stage phase","Stage confidence","Stage volume confirmed","Base","Volume BO score","Volume BO status","RVOL","VCP score","VCP status","VCP pivot","VCP contractions %","Delivery %","Bulk Deal","Institutional"]];
+    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Setup score","Setup rating","Trend Template","RS Rating","RS weighted return %","Weinstein stage","Stage phase","Stage confidence","Stage volume confirmed","Base","Volume BO score","Volume BO status","RVOL","VCP score","VCP status","VCP pivot","VCP contractions %","Delivery %","MF 1M %","MF 3M %","MF 3M quantity change","Bulk Deal","Institutional"]];
     filteredResults()
       .sort((a, b) => {
         const ka = keyFn(a), kb = keyFn(b);
@@ -256,6 +261,8 @@
         r.patterns?.vcp?.status ?? "", r.patterns?.vcp?.pivot?.toFixed(2) ?? "",
         r.patterns?.vcp?.contractions?.map(c => c.depth.toFixed(1)).join(" > ") ?? "",
         r.deliveryPct != null ? r.deliveryPct.toFixed(1) : "",
+        window.NSEMF.get(r.symbol)?.change1mPct ?? "", window.NSEMF.get(r.symbol)?.change3mPct ?? "",
+        window.NSEMF.get(r.symbol)?.delta3m ?? "",
         r.bulkRecent ? (r.bulkSide || "YES") : "",
         (r.instPass != null ? r.instPass : "") + "/" + (r.instAvailable != null ? r.instAvailable : 5)
       ]));
@@ -389,6 +396,7 @@
     exportBtn.addEventListener("click", exportCSV);
     threshold.addEventListener("input", renderTable);
     document.addEventListener('scan-filters-changed', renderTable);
+    document.addEventListener('mf-data-ready', renderTable);
 
     document.querySelectorAll('#scanTable thead th[data-sort]').forEach(th => {
       th.tabIndex = 0;
