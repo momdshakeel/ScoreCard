@@ -11,6 +11,7 @@ import io
 import json
 import math
 import re
+import subprocess
 import time
 import urllib.request
 from pathlib import Path
@@ -38,6 +39,66 @@ def download(url):
     if len(data) > 20_000_000:
         raise ValueError("Download exceeds size limit")
     return data
+
+
+def download_sbi(url):
+    # curl uses the platform trust store on Windows and verifies TLS normally.
+    result = subprocess.run(["curl", "--fail", "--location", "--silent", "--show-error",
+                             "--max-time", "45", "--max-filesize", "20000000", url],
+                            capture_output=True, timeout=50, check=True)
+    return result.stdout
+
+
+def sbi_url(template, month):
+    year, m = map(int, month.split("-"))
+    day = calendar.monthrange(year, m)[1]
+    suffix = "th" if 10 <= day % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th")
+    return template.format(ordinal=f"{day}{suffix}", monthLower=calendar.month_name[m].lower(), year=year)
+
+
+def parse_sbi_workbook(data, schemes, month):
+    book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    result = {}
+    try:
+        for scheme in schemes:
+            if scheme not in book.sheetnames:
+                raise ValueError(f"Missing SBI sheet {scheme}")
+            header = None
+            dated = False
+            equity = False
+            positions = {}
+            for i, row in enumerate(book[scheme].iter_rows(max_col=10, values_only=True)):
+                cells = [str(v or "").strip().lower() for v in row]
+                if i < 15 and "portfolio statement as on :" in cells:
+                    dates = [v for v in row if isinstance(v, (dt.date, dt.datetime))]
+                    dated = any(v.strftime("%Y-%m-%d") == month + "-" +
+                                str(calendar.monthrange(*map(int, month.split("-")))[1]) for v in dates)
+                if "isin" in cells and "quantity" in cells:
+                    header = (cells.index("isin"), cells.index("quantity"))
+                    continue
+                if "equity shares" in cells:
+                    equity = True
+                    continue
+                if not header or not equity:
+                    continue
+                a, b = header
+                isin = str(row[a] or "").strip().upper()
+                if not ISIN.fullmatch(isin):
+                    if positions and any(cells):
+                        equity = False
+                    continue
+                try:
+                    qty = float(str(row[b]).replace(",", ""))
+                except (ValueError, TypeError):
+                    continue
+                if math.isfinite(qty) and qty > 0 and qty.is_integer():
+                    positions[isin] = positions.get(isin, 0) + int(qty)
+            if not dated or not header or len(positions) < 10:
+                raise ValueError(f"Unrecognized or incomplete SBI portfolio {scheme} {month}")
+            result[scheme] = positions
+        return result
+    finally:
+        book.close()
 
 
 def shift_month(month, offset):
@@ -107,29 +168,74 @@ def parse_workbook(data, scheme, month):
         book.close()
 
 
-def build_snapshot(history, mapping, config, month):
-    months = [shift_month(month, -i) for i in range(4)]
+def accumulation_signal(pairs):
+    """Breadth across schemes, with large jumps excluded as possible corporate actions."""
+    votes = {"3m": {}, "1m": {}}
+    amc_votes = {}
+    flagged = 0
+    for amc, current, one, three in pairs:
+        if current == one == three == 0:
+            continue
+        if (three and current / three > 3) or (one and current / one > 3):
+            flagged += 1
+            continue
+        for horizon, old in (("3m", three), ("1m", one)):
+            if not current and not old:
+                continue
+            change = (current - old) / old if old else 1
+            vote = 1 if change >= .05 else -1 if change <= -.05 else 0
+            votes[horizon].setdefault(amc, []).append(vote)
+            if horizon == "3m":
+                amc_votes[amc] = amc_votes.get(amc, 0) + vote
+    n = sum(len(v) for v in votes["3m"].values())
+    positive_amcs = sum(v > 0 for v in amc_votes.values())
+    result = {"participatingSchemes": n, "participatingAmcs": len(amc_votes),
+              "positiveAmcs": positive_amcs, "flaggedSchemes": flagged,
+              "score": None, "status": "Limited coverage"}
+    if n < 3 or len(amc_votes) < 2 or not votes["1m"]:
+        return result
+    # Give each AMC equal weight so a house with more selected schemes cannot dominate.
+    def breadth(horizon):
+        groups = votes[horizon].values()
+        return sum(sum(group) / len(group) for group in groups) / len(votes[horizon])
+    breadth3 = breadth("3m")
+    breadth1 = breadth("1m")
+    score = round(50 + 50 * (.7 * breadth3 + .3 * breadth1))
+    status = ("Broad accumulation" if score >= 70 and positive_amcs >= 2 and breadth1 >= 0
+              else "Distribution" if score <= 30 else "Mixed")
+    result.update(score=score, status=status)
+    return result
+
+
+def build_snapshot(history, mapping, config, month, sbi_month=None):
     schemes = [s["id"] for s in config["schemes"]]
-    common = [s for s in schemes if all(m in history.get(s, {}) for m in months)]
+    sbi_ids = ["SBI:" + s["id"] for s in config.get("sbi", {}).get("schemes", [])] if sbi_month else []
+    schemes += sbi_ids
+    scheme_months = {s: sbi_month if s in sbi_ids else month for s in schemes}
+    common = [s for s in schemes if all(shift_month(scheme_months[s], -i) in history.get(s, {}) for i in range(4))]
     if not common:
         raise ValueError("No schemes have four consecutive verified months")
     stocks = {}
     for isin, symbol in mapping.items():
-        quantities = [history[s][m].get(isin, 0) for s in common for m in months]
+        quantities = [history[s][shift_month(scheme_months[s], -i)].get(isin, 0) for s in common for i in range(4)]
         if not any(quantities):
             continue
-        current = sum(history[s][months[0]].get(isin, 0) for s in common)
-        prev1 = sum(history[s][months[1]].get(isin, 0) for s in common)
-        prev3 = sum(history[s][months[3]].get(isin, 0) for s in common)
-        changes = [history[s][months[0]].get(isin, 0) - history[s][months[3]].get(isin, 0) for s in common]
+        pairs = [("SBI" if s in sbi_ids else "PPFAS", *[history[s][shift_month(scheme_months[s], -i)].get(isin, 0)
+                  for i in (0, 1, 3)]) for s in common]
+        current = sum(p[1] for p in pairs)
+        prev1 = sum(p[2] for p in pairs)
+        prev3 = sum(p[3] for p in pairs)
+        changes = [p[1] - p[3] for p in pairs]
         def pct(before):
             return round((current - before) / before * 100, 2) if before else None
         stocks[symbol] = {"change1mPct": pct(prev1), "change3mPct": pct(prev3),
                           "delta1m": current - prev1, "delta3m": current - prev3,
                           "increased3m": sum(d > 0 for d in changes),
                           "decreased3m": sum(d < 0 for d in changes),
-                          "currentQty": current, "baseline3mQty": prev3}
-    return {"version": 1, "asOf": month, "baseline3m": months[3], "scope": config["scope"],
+                          "currentQty": current, "baseline3mQty": prev3,
+                          "accumulation": accumulation_signal(pairs)}
+    return {"version": 1, "asOf": max(scheme_months.values()), "baseline3m": shift_month(month, -3), "scope": config["scope"],
+            "sourceMonths": {"PPFAS": month, **({"SBI": sbi_month} if sbi_month else {})},
             "schemesExpected": len(schemes), "schemesCompared": len(common),
             "schemeIds": common, "universeMapped": len(mapping), "adjustedForCorporateActions": False,
             "stocks": stocks}
@@ -172,7 +278,37 @@ def main():
         for old in list(cache):
             if old not in keep:
                 del cache[old]
-    snapshot = build_snapshot(history, mapping, config, args.month)
+    sbi_month = None
+    if config.get("sbi"):
+        sbi = config["sbi"]
+        ids = [s["id"] for s in sbi["schemes"]]
+        for candidate in (args.month, shift_month(args.month, -1)):
+            try:
+                data = download_sbi(sbi_url(sbi["urlTemplate"], candidate))
+                latest = parse_sbi_workbook(data, ids, candidate)
+                sbi_month = candidate
+                break
+            except Exception as exc:
+                print(f"SBI {candidate} unavailable: {exc}", flush=True)
+        if not sbi_month:
+            raise ValueError("No recent verified SBI workbook; previous snapshot retained")
+        for sid in ids:
+            history.setdefault("SBI:" + sid, {})[sbi_month] = latest[sid]
+        for i in range(1, 4):
+            month = shift_month(sbi_month, -i)
+            if not args.refresh and all(month in history["SBI:" + sid] for sid in ids):
+                continue
+            positions = parse_sbi_workbook(download_sbi(sbi_url(sbi["urlTemplate"], month)), ids, month)
+            for sid in ids:
+                history["SBI:" + sid][month] = positions[sid]
+            time.sleep(0.3)
+        for sid in ids:
+            cache = history["SBI:" + sid]
+            for old in list(cache):
+                if old not in {shift_month(sbi_month, -i) for i in range(15)}:
+                    del cache[old]
+        print(f"Verified SBI {sbi_month}: {len(ids)} selected schemes", flush=True)
+    snapshot = build_snapshot(history, mapping, config, args.month, sbi_month)
     if snapshot["schemesCompared"] != snapshot["schemesExpected"]:
         raise ValueError("Incomplete scheme coverage; previous published data retained")
     if not snapshot["stocks"]:
@@ -180,6 +316,9 @@ def main():
     previous = read_json(ROOT / "mf_holdings.json", {})
     if previous.get("asOf", "") > args.month:
         raise ValueError("Refusing to replace a newer published snapshot")
+    for amc, month in previous.get("sourceMonths", {}).items():
+        if snapshot["sourceMonths"].get(amc, "") < month:
+            raise ValueError(f"Refusing to regress {amc} disclosure date")
     write_json(history_path, history)
     write_json(ROOT / "mf_holdings.json", snapshot)
     print(f"Published {args.month}: {snapshot['schemesCompared']}/{snapshot['schemesExpected']} schemes")

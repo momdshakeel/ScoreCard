@@ -1,10 +1,24 @@
 {
-  "scope": "PPFAS selected equity schemes",
+  "scope": "Selected active equity schemes · PPFAS and SBI",
   "schemes": [
     {"id": "PPFCF", "name": "Parag Parikh Flexi Cap Fund"},
     {"id": "PPTSF", "name": "Parag Parikh ELSS Tax Saver Fund"},
     {"id": "PPLCF", "name": "Parag Parikh Large Cap Fund"}
   ],
   "urlTemplate": "https://amc.ppfas.com/downloads/portfolio-disclosure/{year}/{scheme}_PPFAS_Monthly_Portfolio_Report_{monthName}_{day}_{year}.xlsx",
-  "universeUrl": "https://nsearchives.nseindia.com/content/indices/ind_niftytotalmarket_list.csv"
+  "universeUrl": "https://nsearchives.nseindia.com/content/indices/ind_niftytotalmarket_list.csv",
+  "sbi": {
+    "urlTemplate": "https://www.sbimf.com/docs/default-source/scheme-portfolios/all-schemes-monthly-portfolio---as-on-{ordinal}-{monthLower}-{year}.xlsx",
+    "schemes": [
+      {"id": "SLMF", "name": "SBI Large and Midcap Fund"},
+      {"id": "SCF", "name": "SBI Contra Fund"},
+      {"id": "SFEF", "name": "SBI Focused Fund"},
+      {"id": "SMIDCAP", "name": "SBI Midcap Fund"},
+      {"id": "SFLEXI", "name": "SBI Flexicap Fund"},
+      {"id": "SBLUECHIP", "name": "SBI Large Cap Fund"},
+      {"id": "SSCF", "name": "SBI Smallcap Fund"},
+      {"id": "SMCF", "name": "SBI MultiCap Fund"},
+      {"id": "SDYF", "name": "SBI Dividend Yield Fund"}
+    ]
+  }
 }

@@ -8,7 +8,7 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
   };
   const watched = new Set(read('nse_watchlist_v1', []));
-  const fields = ['resultSearch','baseFilter','deliveryFilter','mfFilter','trendFilter','stageFilter','rsMin','volumeFilter','vcpFilter','qualityMin','qualityFilter','watchOnly'];
+  const fields = ['resultSearch','baseFilter','deliveryFilter','mfFilter','mfSignalFilter','trendFilter','stageFilter','rsMin','volumeFilter','vcpFilter','qualityMin','qualityFilter','watchOnly'];
   let selected = null, requestId = 0, previewRows = null, lastResults = [], lastSignalResult = null;
   const cache = new Map();
   const notify = () => document.dispatchEvent(new Event('scan-filters-changed'));
@@ -35,6 +35,7 @@
     return (!query || r.symbol.includes(query)) && (!base || r.baseStatus === base)
       && (!delivery || (delivery === 'missing' ? r.deliveryPct == null : r.deliveryPct != null && r.deliveryPct >= Number(delivery)))
       && (!$('mfFilter').value || !!window.NSEMF?.matches(r.symbol, $('mfFilter').value))
+      && (!$('mfSignalFilter').value || !!window.NSEMF?.matchesSignal(r.symbol, $('mfSignalFilter').value))
       && (!trend || r.ttCount >= Number(trend))
       && (!stage || (!!r.stage && (stage === 'unknown' ? r.stage.stage == null : r.stage.stage === Number(stage))))
       && (!Number($('rsMin').value) || (r.rsRating != null && r.rsRating >= Number($('rsMin').value)))

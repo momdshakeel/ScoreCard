@@ -28,6 +28,16 @@
     return false;
   }
   function matches(symbol, filter) { return matchesRow(get(symbol), filter); }
+  function matchesSignal(symbol, filter) {
+    if (!filter) return true;
+    const signal = get(symbol)?.accumulation;
+    if (filter === 'limited') return !signal || signal.status === 'Limited coverage';
+    return !!signal && ({broad:'Broad accumulation', mixed:'Mixed', distribution:'Distribution'})[filter] === signal.status;
+  }
+  function signalLabel(row) {
+    const signal = row?.accumulation;
+    return signal?.score == null ? 'Limited' : String(signal.score) + '/100';
+  }
   function label(row) {
     if (!row) return '—';
     if (row.baseline3mQty === 0 && row.currentQty > 0) return 'New';
@@ -44,12 +54,13 @@
       const data = await response.json();
       if (!validate(data)) throw new Error('Invalid snapshot');
       snapshot = data;
-      if (status) status.textContent = 'MF holdings · ' + data.asOf + ' · ' + data.scope +
+      const dates = Object.entries(data.sourceMonths || {}).map(([amc, month]) => amc + ' ' + month).join(' · ');
+      if (status) status.textContent = 'MF holdings · ' + (dates || data.asOf) + ' · ' + data.scope +
         ' · ' + data.schemesCompared + '/' + data.schemesExpected + ' schemes. Quantities are unadjusted for corporate actions.';
     } catch (_) {
       if (status) status.textContent = 'MF holdings unavailable. The scan can still run.';
     }
     document.dispatchEvent(new Event('mf-data-ready'));
   }
-  return { validate, get, matches, matchesRow, label, load };
+  return { validate, get, matches, matchesRow, matchesSignal, signalLabel, label, load };
 });
