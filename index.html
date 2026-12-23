@@ -302,7 +302,8 @@
       <section class="setup-panel"><h4>Eligibility checks</h4><div id="setupGates"></div></section>
     </div>
     <details class="setup-method"><summary>Scoring formula and thresholds</summary>
-      <p>Setup score = 15% trend + 10% Weinstein stage + 25% relative strength + 20% base/VCP + 15% breakout volume + 15% risk and liquidity. Each component is scaled to 0–100. Missing components contribute zero and prevent a complete rating.</p>
+      <p>Setup score = 14.25% trend + 9.5% Weinstein stage + 23.75% relative strength + 19% base/VCP + 14.25% breakout volume + 14.25% risk and liquidity + 5% MF accumulation. Each component is scaled to 0–100. Missing technical components contribute zero and prevent a complete rating. Limited or stale MF data receives a neutral 2.5 of 5 points.
+      </p>
       <ul>
         <li><b>Trend</b> — Seven price and moving-average conditions, scored as passed / 7.</li>
         <li><b>Weinstein stage</b> — Stage 2 scores 85, or 100 with volume confirmation, and 65 when late. Stages 1, 3 and 4 score 35, 20 and 0.</li>
@@ -310,8 +311,9 @@
         <li><b>Base / VCP</b> — Ready VCP scores 100. Contracting patterns score up to 75, active bases 55 and confirmed breakouts without a contracting pattern 65.</li>
         <li><b>Breakout volume</b> — Uses the volume breakout score for confirmed events. Weak events are capped at 45 and failed or absent events score zero.</li>
         <li><b>Risk and liquidity</b> — Equal thirds for turnover, EMA50 distance in ATR units and pivot distance. Eligibility requires turnover ≥ ₹5 crore, ATR distance ≤ 7 and pivot distance from −10% to +5%.</li>
+        <li><b>MF accumulation</b> — Uses the monthly MF Signal when at least three schemes and two AMCs participate. Snapshots older than three months receive neutral points. Holdings are unadjusted for corporate actions.</li>
       </ul>
-      <p>Strong setup requires 80+, a confirmed breakout and all eligibility checks, including Weinstein Stage 2, RS Rating above 50, at least 5/7 trend checks and no failed breakout. Watch starts at 70. Scores are screening heuristics and have not been validated as probabilities or backtested returns.</p>
+      <p>Strong setup requires 80+ on both the combined and technical scores, a confirmed breakout and all eligibility checks, including Weinstein Stage 2, RS Rating above 50, at least 5/7 trend checks and no failed breakout. Watch starts at 70. Scores are screening heuristics and have not been validated as probabilities or backtested returns.</p>
     </details>
     <details class="legacy-analytics"><summary>Checklist scoring and legacy analytics</summary>
     <p class="scan-note">These values follow the editable Basic Checklist. The automated setup score above uses market data.</p>
@@ -587,7 +589,7 @@
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script src="patterns.js?v=1"></script>
 <script src="rs.js?v=1"></script>
-<script src="scoring.js?v=3"></script>
+<script src="scoring.js?v=4"></script>
 <script src="chart-timeframes.js?v=1"></script>
 <script src="weinstein.js?v=1"></script>
 
@@ -2113,7 +2115,9 @@
         lastBaseInfo = detectBase(rows, benchmarkCloses, benchmarkRows);
         lastPatterns = window.NSEPatterns.analyzePatterns(rows, lastBaseInfo);
         document.dispatchEvent(new CustomEvent('stock-analyzed', {detail:{symbol:sym, name:meta?.longName || meta?.shortName || ''}}));
-    const setup = window.NSEScoring.scoreSetup(rows, res, lastBaseInfo, lastPatterns, benchmarkRows, res.stage, rating);
+    const setup = window.NSEScoring.withMF(
+          window.NSEScoring.scoreSetup(rows, res, lastBaseInfo, lastPatterns, benchmarkRows, res.stage, rating),
+          window.NSEMF?.getScoringSignal(sym));
         document.dispatchEvent(new CustomEvent('setup-scored', {detail:{symbol:sym, setup}}));
         renderChart();
         renderVCPInfo(lastBaseInfo);
@@ -2384,10 +2388,10 @@
   setInterval(() => { if (!document.hidden) ensureDeliveryData(true); }, 30 * 60000);
 })();
 </script>
-<script src="mf.js?v=3"></script>
+<script src="mf.js?v=4"></script>
 <script src="dashboard.js?v=7"></script>
-<script src="scoring-ui.js?v=3"></script>
+<script src="scoring-ui.js?v=4"></script>
 <script src="fundamentals.js?v=5"></script>
-<script src="scan.js?v=9"></script>
+<script src="scan.js?v=10"></script>
 </body>
 </html>

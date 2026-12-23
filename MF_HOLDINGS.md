@@ -16,7 +16,9 @@ Tata disclosures are available on the [Tata portfolio page](https://www.tatamutu
 
 At least three participating schemes and two AMCs are required for a score. Broad accumulation requires a score of at least 70, positive three-month votes at two or more AMCs, and nonnegative one-month breadth. A score of 30 or less is labeled Distribution. Other scored results are Mixed. Stocks without sufficient evidence show Limited. The filter can select each category.
 
-These are changes in reported holdings, not verified purchases or sales. Splits, bonuses, mergers, fund flows and transfers can affect quantities. The large-jump exclusion catches only some possible distortions. Review the original disclosure before interpreting a signal. The setup score remains unchanged pending historical validation.
+These are changes in reported holdings, not verified purchases or sales. Splits, bonuses, mergers, fund flows and transfers can affect quantities. The large-jump exclusion catches only some possible distortions. Review the original disclosure before interpreting a signal.
+
+The automated setup score now assigns 5 of 100 points to MF Signal. A valid signal contributes its score multiplied by 0.05. Limited coverage or a snapshot more than three months old receives a neutral 2.5 points. Strong setup still requires at least 80 on the technical score and all existing eligibility checks. This weight is experimental and has not been validated by historical backtesting. The legacy checklist score remains unchanged.
 
 ## Performance
 
@@ -47,4 +49,8 @@ The backup before this expansion is in `backups/mf-all-before-20261223-174541`. 
 
 ## Further expansion
 
-Add other AMCs after verifying their public workbook formats, dates, identifiers and usage terms. Corporate-action adjustments and historical testing should precede any use of the signal in the setup score. Each AMC receives equal weight in the breadth calculation, including Groww.
+Add other AMCs after verifying their public workbook formats, dates, identifiers and usage terms. Corporate-action adjustments and historical testing are recommended before relying on the experimental weight. Each AMC receives equal weight in the breadth calculation, including Groww.
+
+## Scoring phase rollback
+
+The backup is in `backups/mf-scoring-before-20261223-183018`. Restore `scoring.js`, `scoring-ui.js`, `mf.js`, `scan.js` and `index.html` together to revert the scoring change.

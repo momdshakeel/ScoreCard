@@ -19,6 +19,16 @@
     if (!snapshot || !Object.prototype.hasOwnProperty.call(snapshot.stocks, symbol)) return null;
     return snapshot.stocks[symbol];
   }
+  function scoringSignal(data, symbol, now = new Date()) {
+    if (!data || !/^\d{4}-(0[1-9]|1[0-2])$/.test(data.asOf || '')) return null;
+    const [year, month] = data.asOf.split('-').map(Number);
+    const age = now.getUTCFullYear() * 12 + now.getUTCMonth() + 1 - (year * 12 + month);
+    if (age < 0 || age > 3) return null;
+    const signal = data.stocks?.[symbol]?.accumulation;
+    return signal && Number.isFinite(signal.score) && signal.score >= 0 && signal.score <= 100 &&
+      signal.participatingSchemes >= 3 && signal.participatingAmcs >= 2 ? signal : null;
+  }
+  function getScoringSignal(symbol) { return scoringSignal(snapshot, symbol); }
   function matchesRow(row, filter) {
     if (!filter) return true;
     if (!row) return false;
@@ -64,5 +74,5 @@
     }
     document.dispatchEvent(new Event('mf-data-ready'));
   }
-  return { validate, get, matches, matchesRow, matchesSignal, signalLabel, label, load };
+  return { validate, get, scoringSignal, getScoringSignal, matches, matchesRow, matchesSignal, signalLabel, label, load };
 });

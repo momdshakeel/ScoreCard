@@ -7,9 +7,14 @@
   'use strict';
   const clamp = n => Math.max(0, Math.min(100, n));
   const finite = n => typeof n === 'number' && Number.isFinite(n);
-  const weights = {trend:15, stage:10, relative:25, setup:20, volume:15, risk:15};
+  const weights = {trend:14.25, stage:9.5, relative:23.75, setup:19, volume:14.25, risk:14.25, mf:5};
   const labels = {trend:'Trend structure', stage:'Weinstein stage', relative:'Relative strength', setup:'Base / VCP',
-    volume:'Breakout volume', risk:'Risk & liquidity'};
+    volume:'Breakout volume', risk:'Risk & liquidity', mf:'MF accumulation'};
+
+  function mfValue(signal) {
+    return signal && finite(signal.score) && signal.score >= 0 && signal.score <= 100 &&
+      signal.participatingSchemes >= 3 && signal.participatingAmcs >= 2 ? signal.score : null;
+  }
 
   function relativeStrength(rows, benchmark) {
     if (!Array.isArray(benchmark)) return null;
@@ -60,11 +65,11 @@
         ? (stage.phase === 'Late' ? 65 : stage.volumeConfirmed ? 100 : 85)
         : ({1:35,3:20,4:0}[stage.stage] ?? null),
       relative:rating === undefined ? (rs == null ? null : clamp(50 + rs * (50/15))) : rating,
-      setup, volume, risk
+      setup, volume, risk, mf:null
     };
     const components = Object.entries(weights).map(([key, weight]) => ({
       key, label:labels[key], weight, value:values[key] == null ? null : Math.round(values[key]),
-      points:values[key] == null ? 0 : weight * clamp(values[key])/100
+      optional:key === 'mf', points:values[key] == null ? (key === 'mf' ? weight/2 : 0) : weight * clamp(values[key])/100
     }));
     const score = Math.round(components.reduce((s,c) => s+c.points,0));
     const gates = [
@@ -83,13 +88,15 @@
       turnover:finite(turnover) ? turnover : null, distance, confirmed, stage:stage?.stage ?? null});
   }
   function finish(components, gates, metrics) {
-    const incomplete = gates.some(g => g.pass == null) || components.some(c => c.value == null);
+    const incomplete = gates.some(g => g.pass == null) || components.some(c => !c.optional && c.value == null);
     const blocked = gates.some(g => g.pass === false);
     const score = Math.round(components.reduce((s,c) => s+c.points,0));
+    const technical = components.filter(c => c.key !== 'mf');
+    const technicalScore = 100 * technical.reduce((s,c) => s+c.points,0) / technical.reduce((s,c) => s+c.weight,0);
     const status = blocked ? 'Filtered out' : incomplete ? 'Incomplete data'
-      : score >= 80 && metrics.confirmed ? 'Strong setup'
+      : score >= 80 && technicalScore >= 80 && metrics.confirmed ? 'Strong setup'
       : score >= 70 ? 'Watch' : score >= 55 ? 'Developing' : 'Low score';
-    return {score, status, components, gates, metrics};
+    return {score, status, components, gates, metrics:{...metrics, technicalScore:Math.round(technicalScore)}};
   }
   function withRating(setup, rating) {
     if (!setup) return setup;
@@ -99,5 +106,12 @@
       ? {label:'RS Rating above 50',pass:rating == null ? null : rating > 50} : g);
     return finish(components,gates,{...setup.metrics,rsRating:rating});
   }
-  return {weights, relativeStrength, scoreSetup, withRating};
+  function withMF(setup, signal) {
+    if (!setup || !setup.components.some(c => c.key === 'mf')) return setup;
+    const value = mfValue(signal);
+    const components = setup.components.map(c => c.key !== 'mf' ? c :
+      {...c, value, points:c.weight * (value ?? 50)/100});
+    return finish(components, setup.gates, {...setup.metrics, mfScore:value});
+  }
+  return {weights, relativeStrength, scoreSetup, withRating, withMF};
 });

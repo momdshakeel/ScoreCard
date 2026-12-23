@@ -3,7 +3,8 @@
   const $ = id => document.getElementById(id);
   const weights = window.NSEScoring.weights;
   const labels = {trend:'Trend structure', stage:'Weinstein stage', relative:'Relative strength', setup:'Base / VCP',
-    volume:'Breakout volume', risk:'Risk & liquidity'};
+    volume:'Breakout volume', risk:'Risk & liquidity', mf:'MF accumulation'};
+  let current = null, currentSymbol = null;
   const make = (tag, cls, text) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -11,6 +12,7 @@
     return el;
   };
   function render(setup, symbol) {
+    current = setup; currentSymbol = symbol;
     $('setupSymbol').textContent = setup ? symbol : 'Analyze a stock to begin';
     $('setupStatus').textContent = setup ? setup.status : 'Search a symbol or open a scanner result.';
     $('setupScore').textContent = setup ? setup.score : '—';
@@ -26,7 +28,8 @@
       fill.style.width = (item && item.value != null ? item.value : 0) + '%';
       track.append(fill);
       row.append(header,track);
-      if (item && item.value == null) row.append(make('small','setup-muted','Data unavailable'));
+      if (item && item.value == null) row.append(make('small','setup-muted',
+        item.optional ? 'Limited or stale data · neutral 2.5 / 5 pts' : 'Data unavailable'));
       components.append(row);
     }
     if (!setup) {
@@ -48,5 +51,9 @@
   }
   document.addEventListener('setup-scored', e => render(e.detail.setup, e.detail.symbol));
   document.addEventListener('setup-clear', () => render(null));
+  document.addEventListener('mf-data-ready', () => {
+    if (current && currentSymbol) render(window.NSEScoring.withMF(current,
+      window.NSEMF.getScoringSignal(currentSymbol)), currentSymbol);
+  });
   render(null);
 })();

@@ -233,12 +233,20 @@
       if (!raw) return;
       const obj = JSON.parse(raw);
       if (obj && Array.isArray(obj.results)) {
-        results = obj.results;
+        results = obj.results.map(r => r.setup && !r.setup.components?.some(c => c.key === 'mf')
+          ? {...r, setup:null} : r);
+        refreshMF();
         renderTable();
         const st = $("scanStatus");
         if (st) st.textContent = "Loaded saved scan from " + new Date(obj.ts).toLocaleString();
       }
     } catch (e) { /* ignore */ }
+  }
+
+  function refreshMF() {
+    for (const r of results) {
+      if (r.setup) r.setup = window.NSEScoring.withMF(r.setup, window.NSEMF.getScoringSignal(r.symbol));
+    }
   }
 
   function exportCSV() {
@@ -334,7 +342,9 @@
           const baseInfo = app.detectBase(data.rows, bench, benchRows);
           const sc = computeScore(analysis.auto);
           const patterns = window.NSEPatterns.analyzePatterns(data.rows, baseInfo);
-          const setup = window.NSEScoring.scoreSetup(data.rows, analysis, baseInfo, patterns, benchRows, analysis.stage, null);
+          const setup = window.NSEScoring.withMF(
+            window.NSEScoring.scoreSetup(data.rows, analysis, baseInfo, patterns, benchRows, analysis.stage, null),
+            window.NSEMF.getScoringSignal(sym));
           const delInfo = (baseInfo.institutional && baseInfo.institutional.delivery)
             ? baseInfo.institutional.delivery
             : (typeof app.getDeliveryInfo === 'function' ? app.getDeliveryInfo(sym) : null);
@@ -402,7 +412,7 @@
     exportBtn.addEventListener("click", exportCSV);
     threshold.addEventListener("input", renderTable);
     document.addEventListener('scan-filters-changed', renderTable);
-    document.addEventListener('mf-data-ready', renderTable);
+    document.addEventListener('mf-data-ready', () => { refreshMF(); renderTable(); if (!scanning) saveResults(); });
 
     document.querySelectorAll('#scanTable thead th[data-sort]').forEach(th => {
       th.tabIndex = 0;
