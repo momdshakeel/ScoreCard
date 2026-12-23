@@ -31,3 +31,10 @@ test('filters distinguish increases, decreases, new and missing holdings', () =>
   assert.equal(mf.matchesRow(null, 'up'), false);
   assert.equal(mf.matchesRow(null, ''), true);
 });
+
+test('signal display handles limited and scored snapshots', () => {
+  assert.equal(mf.signalLabel(null), 'Limited');
+  assert.equal(mf.signalLabel({accumulation:{score:80}}), '80/100');
+  assert.equal(mf.matchesSignal('MISSING', 'limited'), true);
+  assert.equal(mf.matchesSignal('MISSING', 'broad'), false);
+});
