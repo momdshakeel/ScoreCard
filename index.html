@@ -306,12 +306,12 @@
       <ul>
         <li><b>Trend</b> — Seven price and moving-average conditions, scored as passed / 7.</li>
         <li><b>Weinstein stage</b> — Stage 2 scores 85, or 100 with volume confirmation, and 65 when late. Stages 1, 3 and 4 score 35, 20 and 0.</li>
-        <li><b>Relative strength</b> — Stock return minus Nifty return over 63, 126 and 252 aligned sessions, weighted 50%, 30% and 20%. Zero excess scores 50, +15 percentage points scores 100.</li>
+        <li><b>Relative strength</b> — Nifty Total Market universe percentile rating (1–99), using 3/6/9/12-month price returns weighted 40/20/20/20. A fresh scan is required.</li>
         <li><b>Base / VCP</b> — Ready VCP scores 100. Contracting patterns score up to 75, active bases 55 and confirmed breakouts without a contracting pattern 65.</li>
         <li><b>Breakout volume</b> — Uses the volume breakout score for confirmed events. Weak events are capped at 45 and failed or absent events score zero.</li>
         <li><b>Risk and liquidity</b> — Equal thirds for turnover, EMA50 distance in ATR units and pivot distance. Eligibility requires turnover ≥ ₹5 crore, ATR distance ≤ 7 and pivot distance from −10% to +5%.</li>
       </ul>
-      <p>Strong setup requires 80+, a confirmed breakout and all eligibility checks, including Weinstein Stage 2, positive relative strength, at least 5/7 trend checks and no failed breakout. Watch starts at 70. Scores are screening heuristics and have not been validated as probabilities or backtested returns.</p>
+      <p>Strong setup requires 80+, a confirmed breakout and all eligibility checks, including Weinstein Stage 2, RS Rating above 50, at least 5/7 trend checks and no failed breakout. Watch starts at 70. Scores are screening heuristics and have not been validated as probabilities or backtested returns.</p>
     </details>
     <details class="legacy-analytics"><summary>Checklist scoring and legacy analytics</summary>
     <p class="scan-note">These values follow the editable Basic Checklist. The automated setup score above uses market data.</p>
@@ -392,6 +392,7 @@
       <button class="tf-btn active" data-interval="D" aria-pressed="true" aria-label="Daily" title="Daily">D</button>
       <button class="tf-btn" data-interval="W" aria-pressed="false" aria-label="Weekly" title="Weekly">W</button>
       <button class="tf-btn" data-interval="M" aria-pressed="false" aria-label="Monthly" title="Monthly">M</button>
+      <span class="stage-badge stage-unknown" id="chartRSRating">RS Rating —</span>
       <span class="chart-symbol" id="chartSymbol">—</span>
     </div>
     <p id="intervalNote" class="scan-note" hidden>Indicators use the selected interval. Longer averages require enough bars. Base and VCP signals use daily data.</p>
@@ -412,7 +413,7 @@
       <label class="ov-toggle"><input type="checkbox" id="ovEMA200" checked><span class="swatch" style="background:#ff9800;"></span> EMA 200</label>
       <label class="ov-toggle"><input type="checkbox" id="ovSMA150"><span class="swatch" style="background:#ffd54f;"></span> SMA 150</label>
       <label class="ov-toggle"><input type="checkbox" id="ovSMA200"><span class="swatch" style="background:#e57373;"></span> SMA 200</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovRS"><span class="swatch" style="background:#9c27b0;"></span> RS vs NIFTY</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovRS"><span class="swatch" style="background:#9c27b0;"></span> RS vs Total Market</label>
       <label class="ov-toggle"><input type="checkbox" id="ovATR"><span class="swatch" style="background:#ff9800;"></span> ATR Bands</label>
       <label class="ov-toggle"><input type="checkbox" id="ovVol" checked>📊 Volume (HVE/HVY/HVQ)</label>
       <label class="ov-toggle"><input type="checkbox" id="ovCross">🎯 Cross Markers</label>
@@ -515,6 +516,7 @@
       <label>Delivery <select id="deliveryFilter"><option value="">Any</option><option value="50">≥ 50%</option><option value="70">≥ 70%</option><option value="missing">Unavailable</option></select></label>
       <label>Trend <select id="trendFilter"><option value="">Any</option><option value="8">8/8</option><option value="7">≥ 7/8</option></select></label>
       <label>Weinstein stage <select id="stageFilter"><option value="">Any</option><option value="1">Stage 1 · Basing</option><option value="2">Stage 2 · Advancing</option><option value="3">Stage 3 · Topping</option><option value="4">Stage 4 · Declining</option><option value="unknown">Unclassified</option></select></label>
+      <label>RS Rating ≥ <input id="rsMin" type="number" min="0" max="99" value="0" /></label>
       <label>Setup score ≥ <input id="qualityMin" type="number" min="0" max="100" value="0" /></label>
       <label>Setup rating <select id="qualityFilter"><option value="">Any</option><option>Strong setup</option><option>Watch</option><option>Developing</option><option>Filtered out</option><option>Incomplete data</option></select></label>
       <label>Volume breakout <select id="volumeFilter"><option value="">Any</option><option value="confirmed">Confirmed / strong</option><option>Strong Breakout</option><option>Weak Breakout</option><option>Failed Breakout</option></select></label>
@@ -540,6 +542,7 @@
             <th data-sort="final">Final % <span class="sort-arrow">↕</span></th>
             <th data-sort="quality" title="Automated setup score out of 100">Setup <span class="sort-arrow">↕</span></th>
             <th data-sort="tt" title="Minervini Trend Template conditions passed out of eight">Trend T. <span class="sort-arrow">↕</span></th>
+            <th data-sort="rs" title="Nifty Total Market universe RS Rating">RS Rating <span class="sort-arrow">↕</span></th>
             <th data-sort="stage" title="Weinstein stage from weekly prices">Stage <span class="sort-arrow">↕</span></th>
             <th data-sort="base">Base <span class="sort-arrow">↕</span></th>
             <th data-sort="volume" title="Volume breakout score and status">Vol BO <span class="sort-arrow">↕</span></th>
@@ -578,7 +581,8 @@
 
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script src="patterns.js?v=1"></script>
-<script src="scoring.js?v=2"></script>
+<script src="rs.js?v=1"></script>
+<script src="scoring.js?v=3"></script>
 <script src="chart-timeframes.js?v=1"></script>
 <script src="weinstein.js?v=1"></script>
 
@@ -1428,7 +1432,7 @@
       const max = viewCache.rsMax52 ? viewCache.rsMax52[idx] : null;
       const atHi = max && ratio >= max * 0.999;
       const val = ratio.toFixed(4) + (atHi ? ' · 52W High ✓' : '');
-      rows.push(popupRowHTML('RS vs NIFTY', val, '#9c27b0'));
+      rows.push(popupRowHTML('RS vs Total Market', val, '#9c27b0'));
     }
     if (document.getElementById('ovVol').checked && viewCache.volMil) {
       const vm = viewCache.volMil;
@@ -1796,6 +1800,31 @@
     };
   }
 
+  let totalMarketCache = null, totalMarketTime = 0, totalMarketPending = null;
+  async function getTotalMarketRows() {
+    if (totalMarketCache && Date.now()-totalMarketTime < 3600000) return totalMarketCache;
+    if (totalMarketPending) return totalMarketPending;
+    totalMarketPending = (async () => {
+      try {
+        const res = await fetch(CUSTOM_PROXY + '?rsBenchmark=1', {signal:AbortSignal.timeout(20000)});
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data.index !== 'Nifty Total Market' || !Array.isArray(data.rows) || data.rows.length < 253) return null;
+        totalMarketCache = data.rows; totalMarketTime = Date.now();
+        return totalMarketCache;
+      } catch { return null; }
+      finally { totalMarketPending = null; }
+    })();
+    return totalMarketPending;
+  }
+  function savedRSRating(symbol, rows) {
+    try {
+      const saved = JSON.parse(localStorage.getItem('nse_total_scan_v1') || '{}');
+      const result = saved.results?.find(r => r.symbol === symbol);
+      const raw = window.NSERS.rawScore(rows);
+      return raw && result?.rsRaw?.day === raw.day ? (result.rsRating ?? null) : null;
+    } catch { return null; }
+  }
   let benchmarkRowsCache = null, benchmarkRowsCacheTime = 0;
   async function getBenchmarkRows() {
     const now = Date.now();
@@ -2069,10 +2098,17 @@
           popupCache.rsRatio = ratios;
           popupCache.rsMax52 = rsMax52;
         }
+        const totalMarketRows = await getTotalMarketRows();
+        const rsLine = window.NSERS.chartLine(rows, totalMarketRows);
+        popupCache.rsRatio = totalMarketRows ? rsLine.ratios : null;
+        popupCache.rsMax52 = totalMarketRows ? rsLine.max52 : null;
+        const rating = savedRSRating(chartSymbol, rows);
+        document.getElementById('chartRSRating').textContent = 'RS Rating ' + (rating ?? '—');
+        document.getElementById('ovRS').title = totalMarketRows ? 'Nifty Total Market · normalized to 100' : 'Benchmark unavailable. Check Worker deployment.';
         lastBaseInfo = detectBase(rows, benchmarkCloses, benchmarkRows);
         lastPatterns = window.NSEPatterns.analyzePatterns(rows, lastBaseInfo);
         document.dispatchEvent(new CustomEvent('stock-analyzed', {detail:{symbol:sym, name:meta?.longName || meta?.shortName || ''}}));
-    const setup = window.NSEScoring.scoreSetup(rows, res, lastBaseInfo, lastPatterns, benchmarkRows, res.stage);
+    const setup = window.NSEScoring.scoreSetup(rows, res, lastBaseInfo, lastPatterns, benchmarkRows, res.stage, rating);
         document.dispatchEvent(new CustomEvent('setup-scored', {detail:{symbol:sym, setup}}));
         renderChart();
         renderVCPInfo(lastBaseInfo);
@@ -2324,7 +2360,7 @@
   });
 
   window.ScorecardApp = {
-    loadDaily, analyze, detectBase, getBenchmarkCloses, getBenchmarkRows, ensureDeliveryData,
+    loadDaily, analyze, detectBase, getBenchmarkCloses, getBenchmarkRows, getTotalMarketRows, ensureDeliveryData,
     getDeliveryInfo, searchStock, checklistData, weightMap
   };
 
@@ -2343,9 +2379,9 @@
   setInterval(() => { if (!document.hidden) ensureDeliveryData(true); }, 30 * 60000);
 })();
 </script>
-<script src="dashboard.js?v=3"></script>
-<script src="scoring-ui.js?v=2"></script>
+<script src="dashboard.js?v=4"></script>
+<script src="scoring-ui.js?v=3"></script>
 <script src="fundamentals.js?v=5"></script>
-<script src="scan.js?v=5"></script>
+<script src="scan.js?v=6"></script>
 </body>
 </html>

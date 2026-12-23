@@ -41,7 +41,7 @@
     }
     const m = setup.metrics;
     const fmt = (n, suffix) => n == null ? '—' : n.toFixed(2) + suffix;
-    gates.append(make('p','setup-muted', 'RS excess ' + fmt(m.rs,' pp') +
+    gates.append(make('p','setup-muted', 'RS Rating ' + (m.rsRating ?? '—') +
       ' · EMA50 distance ' + fmt(m.atr,' ATR') + ' · Turnover ' +
       (m.turnover == null ? '—' : '₹' + (m.turnover/1e7).toFixed(1) + ' Cr') +
       ' · Pivot distance ' + fmt(m.distance,'%')));

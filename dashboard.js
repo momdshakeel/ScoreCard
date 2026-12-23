@@ -8,7 +8,7 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
   };
   const watched = new Set(read('nse_watchlist_v1', []));
-  const fields = ['resultSearch','baseFilter','deliveryFilter','trendFilter','stageFilter','volumeFilter','vcpFilter','qualityMin','qualityFilter','watchOnly'];
+  const fields = ['resultSearch','baseFilter','deliveryFilter','trendFilter','stageFilter','rsMin','volumeFilter','vcpFilter','qualityMin','qualityFilter','watchOnly'];
   let selected = null, requestId = 0, previewRows = null, lastResults = [], lastSignalResult = null;
   const cache = new Map();
   const notify = () => document.dispatchEvent(new Event('scan-filters-changed'));
@@ -36,6 +36,7 @@
       && (!delivery || (delivery === 'missing' ? r.deliveryPct == null : r.deliveryPct != null && r.deliveryPct >= Number(delivery)))
       && (!trend || r.ttCount >= Number(trend))
       && (!stage || (!!r.stage && (stage === 'unknown' ? r.stage.stage == null : r.stage.stage === Number(stage))))
+      && (!Number($('rsMin').value) || (r.rsRating != null && r.rsRating >= Number($('rsMin').value)))
       && volumeOK && vcpOK
       && (!Number($('qualityMin').value) || (r.setup != null && r.setup.score >= Number($('qualityMin').value)))
       && (!$('qualityFilter').value || r.setup?.status === $('qualityFilter').value)
@@ -68,6 +69,7 @@
     $('previewSymbol').textContent = r.symbol + (r.price != null ? ' · ₹' + r.price.toFixed(2) : '');
     $('previewSignals').innerHTML = [
       ['Final score', r.finalScore + '%'], ['Trend Template', r.ttCount + '/8'],
+      ['RS Rating', r.rsRating ?? 'Run full scan'],
       ['Weinstein stage', r.stage ? r.stage.label + (r.stage.phase ? ' · ' + r.stage.phase : '') : 'Rescan required'],
       ['Stage evidence', r.stage?.confidence == null ? '—' : r.stage.confidence + '/100' + (r.stage.provisional ? ' · Current week' : '')],
       ['Setup quality', r.setup ? r.setup.score + '/100 · ' + r.setup.status : 'Rescan required'],

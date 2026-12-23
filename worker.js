@@ -66,6 +66,47 @@ export function parseScreener(html, symbol, statementType) {
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}
 });
+const indexHosts = ['https://www.niftyindices.com','https://niftyindices.com'];
+async function requestIndex(host, startDate, endDate) {
+  const name = 'NIFTY TOTAL MARKET';
+  const res = await fetch(host + '/BackPage/getHistoricaldatatabletoString', {
+    method:'POST', signal:AbortSignal.timeout(7000),
+    headers:{'Content-Type':'application/json; charset=UTF-8',
+      'Accept':'application/json, text/javascript, */*; q=0.01',
+      'Origin':host, 'Referer':host + '/reports/historical-data',
+      'X-Requested-With':'XMLHttpRequest',
+      'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36'},
+    body:JSON.stringify({cinfo:JSON.stringify({name,indexName:name,startDate,endDate})})
+  });
+  const contentType = res.headers.get('content-type') || '';
+  const meta = {host, status:res.status, redirected:res.redirected,
+    finalPath:res.url ? new URL(res.url).origin + new URL(res.url).pathname : null, contentType};
+  if (!res.ok) return {meta, data:[]};
+  const body = await res.text();
+  try {
+    const payload = JSON.parse(body);
+    const data = Array.isArray(payload) ? payload :
+      typeof payload.d === 'string' ? JSON.parse(payload.d) : payload.d;
+    return {meta, data:Array.isArray(data) ? data : []};
+  } catch {
+    const title = (body.match(/<title[^>]*>([^<]{0,120})<\/title>/i) || [,''])[1].trim();
+    return {meta:{...meta, title, outcome:'unexpected response'}, data:[]};
+  }
+}
+// Report only response metadata, never upstream HTML or credentials.
+async function debugTotalMarket() {
+  const end = new Date(Date.now() + 19800000);
+  const start = new Date(end.getTime() - 30*86400000);
+  const format = d => String(d.getUTCDate()).padStart(2,'0') + '-' +
+    ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()] + '-' + d.getUTCFullYear();
+  const results = await Promise.all(indexHosts.map(async host => {
+    try {
+      const {meta,data} = await requestIndex(host,format(start),format(end));
+      return {...meta, rows:data.length, fields:data[0] ? Object.keys(data[0]) : []};
+    } catch (e) { return {host, error:e.name || 'Error'}; }
+  }));
+  return json({build:'RS-DIAG-3', results});
+}
 // Fixed upstream and index name keep this endpoint from becoming a general proxy.
 async function fetchTotalMarket() {
   const end = new Date(Date.now() + 19800000);
@@ -76,20 +117,13 @@ async function fetchTotalMarket() {
     const batches = await Promise.all(Array.from({length:5}, async (_,i) => {
       const to = new Date(end.getTime() - i*365*86400000);
       const from = new Date(to.getTime() - 364*86400000);
-      const name = 'NIFTY TOTAL MARKET';
-      const cinfo = JSON.stringify({name, indexName:name, startDate:format(from), endDate:format(to)});
-      const res = await fetch('https://www.niftyindices.com/Backpage.aspx/getHistoricaldatatabletoString', {
-        method:'POST', signal:AbortSignal.timeout(12000),
-        headers:{'Content-Type':'application/json; charset=UTF-8', 'Accept':'application/json',
-          'Origin':'https://www.niftyindices.com', 'Referer':'https://www.niftyindices.com/reports/historical-data',
-          'X-Requested-With':'XMLHttpRequest', 'User-Agent':'Mozilla/5.0'},
-        body:JSON.stringify({cinfo})
-      });
-      if (!res.ok) throw new Error('Upstream HTTP ' + res.status);
-      const payload = await res.json();
-      const data = typeof payload.d === 'string' ? JSON.parse(payload.d) : payload.d;
-      if (!Array.isArray(data) || !data.length) throw new Error('Empty index history');
-      return data;
+      for (const host of indexHosts) {
+        try {
+          const {data} = await requestIndex(host,format(from),format(to));
+          if (data.length) return data;
+        } catch {}
+      }
+      throw new Error('Index history unavailable');
     }));
     const days = new Map();
     for (const row of batches.flat()) {
@@ -146,6 +180,7 @@ export default {
     }
 
     if (request.method !== 'GET') return json({error:'Method not allowed'},405);
+    if (url.searchParams.get('rsDebug') === '1') return debugTotalMarket();
     if (url.searchParams.get('rsBenchmark') === '1') return fetchTotalMarket();
     if (url.searchParams.has('fundamentals')) {
       return fetchFundamentals((url.searchParams.get('fundamentals') || '').trim().toUpperCase());
