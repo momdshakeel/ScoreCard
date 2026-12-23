@@ -288,13 +288,22 @@ def accumulation_signal(pairs):
     return result
 
 
-def build_snapshot(history, mapping, config, month, sbi_month=None, groww_month=None):
+def build_snapshot(history, mapping, config, month, sbi_month=None, groww_month=None, extra_months=None):
     schemes = [s["id"] for s in config["schemes"]]
     sbi_ids = ["SBI:" + s["id"] for s in config.get("sbi", {}).get("schemes", [])] if sbi_month else []
     groww_ids = ["GROWW:" + s["id"] for s in config.get("groww", {}).get("schemes", [])] if groww_month else []
     schemes += sbi_ids + groww_ids
     scheme_months = {s: sbi_month if s in sbi_ids else groww_month if s in groww_ids else month for s in schemes}
     scheme_amcs = {s: "SBI" if s in sbi_ids else "Groww" if s in groww_ids else "PPFAS" for s in schemes}
+    extra_months = extra_months or {}
+    extra_ids = []
+    for amc, latest in extra_months.items():
+        for sid in config["additional"][amc]["schemes"]:
+            key = f"{amc}:{sid}"
+            extra_ids.append(key)
+            schemes.append(key)
+            scheme_months[key] = latest
+            scheme_amcs[key] = amc
     common = [s for s in schemes if all(shift_month(scheme_months[s], -i) in history.get(s, {}) for i in range(4))]
     if not common:
         raise ValueError("No schemes have four consecutive verified months")
@@ -319,8 +328,9 @@ def build_snapshot(history, mapping, config, month, sbi_month=None, groww_month=
                           "accumulation": accumulation_signal(pairs)}
     return {"version": 1, "signalVersion": 1, "asOf": max(scheme_months.values()), "baseline3m": shift_month(month, -3), "scope": config["scope"],
             "sourceMonths": {"PPFAS": month, **({"SBI": sbi_month} if sbi_month else {}),
-                             **({"Groww": groww_month} if groww_month else {})},
+                             **({"Groww": groww_month} if groww_month else {}), **extra_months},
             "schemesExpected": len(schemes), "schemesCompared": len(common),
+            "pendingSchemes": [s for s in extra_ids if s not in common],
             "schemeIds": common, "universeMapped": len(mapping), "adjustedForCorporateActions": False,
             "stocks": stocks}
 
@@ -334,6 +344,7 @@ def main():
     args = parser.parse_args()
     shift_month(args.month, 0)
     config = read_json(ROOT / "mf_sources.json")
+    config["additional"] = read_json(ROOT / "mf_amcs_extra.json", {})
     allowed = set(read_json(ROOT / "nse_total.json"))
     mapping = parse_universe(download(config["universeUrl"]), allowed)
     history_path = ROOT / "mf_history.json"
@@ -419,12 +430,19 @@ def main():
                 if old not in {shift_month(groww_month, -i) for i in range(15)}:
                     del cache[old]
         print(f"Verified Groww {groww_month}: {len(ids)} selected schemes", flush=True)
-    snapshot = build_snapshot(history, mapping, config, args.month, sbi_month, groww_month)
-    if snapshot["schemesCompared"] != snapshot["schemesExpected"]:
+    from mf_additional import update_additional
+    extra_months = update_additional(config["additional"], history, args.month, args.refresh)
+    snapshot = build_snapshot(history, mapping, config, args.month, sbi_month, groww_month, extra_months)
+    base_ids = ({s["id"] for s in config["schemes"]}
+                | {"SBI:" + s["id"] for s in config.get("sbi", {}).get("schemes", [])}
+                | {"GROWW:" + s["id"] for s in config.get("groww", {}).get("schemes", [])})
+    if not base_ids.issubset(snapshot["schemeIds"]):
         raise ValueError("Incomplete scheme coverage; previous published data retained")
     if not snapshot["stocks"]:
         raise ValueError("Empty snapshot; previous published data retained")
     previous = read_json(ROOT / "mf_holdings.json", {})
+    if not set(previous.get("schemeIds", [])).issubset(snapshot["schemeIds"]):
+        raise ValueError("Refusing to drop previously covered schemes")
     if previous.get("asOf", "") > args.month:
         raise ValueError("Refusing to replace a newer published snapshot")
     for amc, month in previous.get("sourceMonths", {}).items():

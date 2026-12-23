@@ -2,9 +2,11 @@
 
 ## Coverage
 
-Phase 3 tracks 17 selected active equity schemes from PPFAS, SBI and Groww. It does not cover the entire Indian mutual fund industry. The current snapshot records the latest verified month separately for each AMC. SBI can lag the other AMCs by one month when its latest workbook is unavailable.
+The expanded snapshot tracks selected active equity schemes from PPFAS, SBI, Groww, UTI, HDFC, ICICI Prudential, DSP, Quantum and Tata. The November 2026 snapshot compares 126 of 128 configured schemes. Two schemes lack four matching monthly statements and remain pending. Coverage is still partial across the Indian mutual fund industry. The snapshot records the latest verified month separately for each AMC. SBI can lag by one month when its latest workbook is unavailable.
 
-Sources are the public [PPFAS portfolio disclosures](https://amc.ppfas.com/downloads/portfolio-disclosure/), [SBI portfolios](https://www.sbimf.com/portfolios) and [Groww portfolio disclosures](https://www.growwmf.in/statutory-disclosure/portfolio). Holdings are matched to Nifty Total Market constituents by ISIN. Each selected scheme needs four consecutive monthly statements. An update with incomplete coverage or a regressing source date is rejected, leaving the published snapshot in place.
+Sources are the public [PPFAS](https://amc.ppfas.com/downloads/portfolio-disclosure/), [SBI](https://www.sbimf.com/portfolios), [Groww](https://www.growwmf.in/statutory-disclosure/portfolio), [UTI](https://www.utimf.com/downloads/consolidate-all-portfolio-disclosure), [HDFC](https://www.hdfcfund.com/statutory-disclosure/portfolio/monthly-portfolio), [ICICI Prudential](https://www.icicipruamc.com/), [DSP](https://www.dspim.com/mandatory-disclosures/portfolio-disclosures) and [Quantum](https://www.quantumamc.com/portfolio/combined/-1/1/0/0) disclosures. Holdings are matched to Nifty Total Market constituents by ISIN. Each scheme needs four consecutive verified monthly statements. Pending schemes do not vote. An update that drops previously covered schemes or regresses a source date is rejected.
+
+Tata disclosures are available on the [Tata portfolio page](https://www.tatamutualfund.com/schemes-related/portfolio).
 
 ## Reading the scanner
 
@@ -22,7 +24,7 @@ The browser fetches `mf_holdings_v2.json` once in the background and uses in-mem
 
 ## Install and update
 
-Upload `mf.js`, `mf_sources.json`, `mf_holdings.json`, `mf_holdings_v2.json`, `mf_history.json`, `update_mf_holdings.py`, `requirements-mf.txt`, `MF_HOLDINGS.md`, and `.github/workflows/update-mf-holdings.yml`. Also upload the updated `index.html`, `scan.js`, and `dashboard.js`. Tests are in `tests/test_mf_holdings.py` and `tests/mf.test.cjs`.
+Upload `mf_additional.py`, `mf_amcs_extra.json`, `mf_sources.json`, `mf_holdings.json`, `mf_holdings_v2.json`, `mf_history.json`, `update_mf_holdings.py`, `MF_HOLDINGS.md`, `tests/test_mf_additional.py` and `tests/mf.test.cjs`. Keep the existing `mf.js`, `requirements-mf.txt` and `.github/workflows/update-mf-holdings.yml` in place.
 
 In GitHub, open **Actions → Update monthly MF holdings → Run workflow**. The workflow retries on the 12th, 15th, 20th and 25th of each month and needs repository contents write permission. Inspect the logs for the verified source months. If GitHub Pages does not publish changes made by the workflow, check the repository's Pages deployment configuration. Commits made with `GITHUB_TOKEN` do not trigger a branch-based Pages build.
 
@@ -40,6 +42,8 @@ Use `python update_mf_holdings.py --month 2026-11` to specify the PPFAS target m
 The backup before phase 2 is in `backups/mf-phase2-before-20261223-170527`. Restore the app and data files from it. If the phase was committed separately, reverting that commit restores the previous version. Keep the backup until the restored app has been checked.
 
 The phase 3 backup is in `backups/mf-expand-before-20261223-173606`. Restore the updater, source configuration, history and both holdings snapshots together to return to phase 2.
+
+The backup before this expansion is in `backups/mf-all-before-20261223-174541`. Restore the updater, source configuration, history and both snapshots together to return to the previous coverage.
 
 ## Further expansion
 

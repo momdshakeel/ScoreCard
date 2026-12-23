@@ -1,0 +1,143 @@
+{
+  "UTI": {
+    "adapter": "uti_zip",
+    "schemes": {
+      "017": "UTI Large Cap Fund",
+      "042": "UTI Flexi Cap Fund",
+      "049": "UTI Large & Mid Cap Fund",
+      "101": "UTI MNC Fund",
+      "118": "UTI Healthcare Fund",
+      "125": "UTI ELSS Tax Saver Fund",
+      "160": "UTI Mid Cap Fund",
+      "161": "UTI Infrastructure Fund",
+      "162": "UTI Transportation and Logistics Fund",
+      "163": "UTI Banking and Financial Services Fund",
+      "190": "UTI Dividend Yield Fund",
+      "193": "UTI Value Fund",
+      "251": "UTI India Consumer Fund",
+      "751": "UTI Small Cap Fund",
+      "753": "UTI Focused Fund (30 stocks)",
+      "775": "UTI Innovation Fund",
+      "783": "UTI Quant Fund",
+      "787": "UTI Multi Cap Fund"
+    }
+  },
+  "HDFC": {
+    "adapter": "hdfc_files",
+    "schemes": [
+      "HDFC Value Fund",
+      "HDFC Transportation and Logistics Fund",
+      "HDFC Technology Fund",
+      "HDFC Small Cap Fund",
+      "HDFC Pharma and Healthcare Fund",
+      "HDFC Multi Cap Fund",
+      "HDFC MNC Fund",
+      "HDFC Mid Cap Fund",
+      "HDFC Manufacturing Fund",
+      "HDFC Large Cap Fund",
+      "HDFC Large  Mid Cap Fund",
+      "HDFC Innovation Fund",
+      "HDFC Infrastructure Fund",
+      "HDFC Housing Opportunities Fund",
+      "HDFC Focused Fund",
+      "HDFC Flexi Cap Fund",
+      "HDFC ELSS - Tax Saver Fund",
+      "HDFC Dividend Yield Fund",
+      "HDFC Defence Fund"
+    ]
+  },
+  "ICICI": {
+    "adapter": "icici_zip",
+    "schemes": [
+      "ICICI Prudential Conglomerate Fund",
+      "ICICI Prudential Commodities Fund",
+      "ICICI Prudential Bharat Consumption Fund",
+      "ICICI Prudential Small Cap Fund",
+      "ICICI Prudential Quality Fund",
+      "ICICI Prudential Large Cap Fund",
+      "ICICI Prudential India Opportunities Fund",
+      "ICICI Prudential Focused Fund",
+      "ICICI Prudential FMCG Fund",
+      "ICICI Prudential Flexi Cap Fund",
+      "ICICI Prudential ESG Exclusionary Strategy Fund",
+      "ICICI Prudential Energy Opportunities Fund",
+      "ICICI Prudential Dividend Yield Fund",
+      "ICICI Prudential Contra Fund",
+      "ICICI Prudential Business Cycle Fund",
+      "ICICI Prudential Banking & Financial Services Fund",
+      "ICICI Prudential Equity Minimum Variance Fund",
+      "ICICI Prudential Exports and Services Fund",
+      "ICICI Prudential Infrastructure Fund",
+      "ICICI Prudential Transportation and Logistics Fund",
+      "ICICI Prudential Manufacturing Fund",
+      "ICICI Prudential Active Momentum Fund",
+      "ICICI Prudential Innovation Fund",
+      "ICICI Prudential Technology Fund",
+      "ICICI Prudential MNC Fund",
+      "ICICI Prudential Value Fund",
+      "ICICI Prudential Multi Cap Fund",
+      "ICICI Prudential Large & Mid Cap Fund",
+      "ICICI Prudential Mid Cap Fund",
+      "ICICI Prudential Rural Opportunities Fund",
+      "ICICI Prudential Quant Fund",
+      "ICICI Prudential Healthcare Fund",
+      "ICICI Prudential ELSS -Tax Saver Fund"
+    ]
+  },
+  "DSP": {
+    "adapter": "dsp_book",
+    "schemes": {
+      "FLEXICAP": "DSP Flexi Cap Fund",
+      "LARGE": "DSP Large Cap Fund",
+      "LARGE MIDCAP": "DSP Large & Mid Cap Fund",
+      "TIGER": "DSP India T.I.G.E.R. Fund",
+      "MIDCAP": "DSP Mid Cap Fund",
+      "ELSS": "DSP ELSS Tax Saver Fund",
+      "SMALLCAP": "DSP Small Cap Fund",
+      "NRNEF": "DSP Natural Resources & New Energy Fund",
+      "FOCUSED": "DSP Focused Fund",
+      "HEALTHCARE": "DSP Healthcare Fund",
+      "QUANT": "DSP Quant Fund",
+      "BANK & FIN SERV": "DSP Banking & Financial Services Fund",
+      "MULTICAP": "DSP Multi Cap Fund",
+      "BUSINESS CYCLE": "DSP Business Cycle Fund",
+      "VALUE": "DSP Value Fund"
+    }
+  },
+  "Quantum": {
+    "adapter": "quantum_book",
+    "schemes": {
+      "QLTEVF": "Quantum Value Fund",
+      "QTSF": "Quantum ELSS Tax Saver Fund",
+      "QESG": "Quantum ESG Best In Class Strategy Fund",
+      "QSCAPF": "Quantum Small Cap Fund",
+      "QETHICAL": "Quantum Ethical Fund",
+      "QFLEXI": "Quantum Flexi Cap Fund"
+    }
+  },
+  "Tata": {
+    "adapter": "tata_book",
+    "schemes": {
+      "TBFSF": "Tata Banking & Financial Services Fund",
+      "TBCF": "Tata Business Cycle Fund",
+      "TDIF": "Tata Digital India Fund",
+      "TDIVYF": "Tata Dividend Yield Fund",
+      "TTSF96": "Tata ELSS - Tax Saver Fund",
+      "TCS": "Tata Ethical Fund",
+      "TMCAPF": "Tata Flexi Cap Fund",
+      "TFEF": "Tata Focused Fund",
+      "THOF": "Tata Housing Opportunities Fund",
+      "TICF": "Tata India Consumer Fund",
+      "TIIF": "Tata India Innovation Fund",
+      "TIPHF": "Tata India Pharma & Healthcare Fund",
+      "TISF": "Tata Infrastructure Fund",
+      "TEOF": "Tata Large & Mid Cap Fund",
+      "TTOFE": "Tata Large Cap Fund",
+      "TINR": "Tata Mid Cap Fund",
+      "TMULTICF": "Tata Multicap Fund",
+      "TREF": "Tata Resources & Energy Fund",
+      "TSCAPF": "Tata Small Cap Fund",
+      "TEQPEF": "Tata Value Fund"
+    }
+  }
+}

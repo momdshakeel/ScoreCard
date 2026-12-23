@@ -1,5 +1,5 @@
 {
-  "scope": "Selected active equity schemes · PPFAS, SBI and Groww",
+  "scope": "Selected active equity schemes",
   "schemes": [
     {"id": "PPFCF", "name": "Parag Parikh Flexi Cap Fund"},
     {"id": "PPTSF", "name": "Parag Parikh ELSS Tax Saver Fund"},
