@@ -29,7 +29,7 @@ jobs:
         run: python update_mf_holdings.py
       - name: Commit changed snapshots
         run: |
-          git add -- mf_history.json mf_holdings.json
+          git add -- mf_history.json mf_holdings.json mf_holdings_v2.json
           if git diff --cached --quiet; then
             echo "No data changes"
             exit 0
