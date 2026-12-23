@@ -11,7 +11,7 @@
   let started = false;
 
   function validate(data) {
-    return data && data.version === 1 && /^\d{4}-\d{2}$/.test(data.asOf || '') &&
+    return data && data.version === 1 && data.signalVersion === 1 && /^\d{4}-\d{2}$/.test(data.asOf || '') &&
       Number.isInteger(data.schemesCompared) && data.schemesCompared > 0 &&
       data.stocks && typeof data.stocks === 'object' && !Array.isArray(data.stocks);
   }
@@ -49,16 +49,18 @@
     started = true;
     const status = document.getElementById('mfStatus');
     try {
-      const response = await fetch('mf_holdings.json');
+      const response = await fetch('mf_holdings_v2.json', {cache:'no-cache'});
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const data = await response.json();
-      if (!validate(data)) throw new Error('Invalid snapshot');
+      if (!validate(data)) throw new Error('Outdated snapshot');
       snapshot = data;
       const dates = Object.entries(data.sourceMonths || {}).map(([amc, month]) => amc + ' ' + month).join(' · ');
+      const scored = Object.values(data.stocks).filter(row => Number.isFinite(row?.accumulation?.score)).length;
       if (status) status.textContent = 'MF holdings · ' + (dates || data.asOf) + ' · ' + data.scope +
-        ' · ' + data.schemesCompared + '/' + data.schemesExpected + ' schemes. Quantities are unadjusted for corporate actions.';
+        ' · ' + data.schemesCompared + '/' + data.schemesExpected + ' schemes · ' + scored +
+        ' stocks scored. Quantities are unadjusted for corporate actions.';
     } catch (_) {
-      if (status) status.textContent = 'MF holdings unavailable. The scan can still run.';
+      if (status) status.textContent = 'MF signal data unavailable or outdated. Check the holdings updater. The scan can still run.';
     }
     document.dispatchEvent(new Event('mf-data-ready'));
   }

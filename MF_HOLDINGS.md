@@ -18,11 +18,11 @@ These are changes in reported holdings, not verified purchases or sales. Splits,
 
 ## Performance
 
-The browser fetches `mf_holdings.json` once in the background and uses in-memory lookups. AMC downloads and workbook processing run in GitHub Actions. `mf_history.json` is used only by the updater.
+The browser fetches `mf_holdings_v2.json` once in the background and uses in-memory lookups. The versioned filename prevents older cached snapshots from hiding signals. AMC downloads and workbook processing run in GitHub Actions. `mf_history.json` is used only by the updater. The updater also maintains `mf_holdings.json` for older clients.
 
 ## Install and update
 
-Upload `mf.js`, `mf_sources.json`, `mf_holdings.json`, `mf_history.json`, `update_mf_holdings.py`, `requirements-mf.txt`, `MF_HOLDINGS.md`, and `.github/workflows/update-mf-holdings.yml`. Also upload the updated `index.html`, `scan.js`, and `dashboard.js`. Tests are in `tests/test_mf_holdings.py` and `tests/mf.test.cjs`.
+Upload `mf.js`, `mf_sources.json`, `mf_holdings.json`, `mf_holdings_v2.json`, `mf_history.json`, `update_mf_holdings.py`, `requirements-mf.txt`, `MF_HOLDINGS.md`, and `.github/workflows/update-mf-holdings.yml`. Also upload the updated `index.html`, `scan.js`, and `dashboard.js`. Tests are in `tests/test_mf_holdings.py` and `tests/mf.test.cjs`.
 
 In GitHub, open **Actions → Update monthly MF holdings → Run workflow**. The workflow retries on the 12th, 15th, 20th and 25th of each month and needs repository contents write permission. Inspect the logs for the verified source months. If GitHub Pages does not publish changes made by the workflow, check the repository's Pages deployment configuration. Commits made with `GITHUB_TOKEN` do not trigger a branch-based Pages build.
 

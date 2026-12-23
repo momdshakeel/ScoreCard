@@ -234,7 +234,7 @@ def build_snapshot(history, mapping, config, month, sbi_month=None):
                           "decreased3m": sum(d < 0 for d in changes),
                           "currentQty": current, "baseline3mQty": prev3,
                           "accumulation": accumulation_signal(pairs)}
-    return {"version": 1, "asOf": max(scheme_months.values()), "baseline3m": shift_month(month, -3), "scope": config["scope"],
+    return {"version": 1, "signalVersion": 1, "asOf": max(scheme_months.values()), "baseline3m": shift_month(month, -3), "scope": config["scope"],
             "sourceMonths": {"PPFAS": month, **({"SBI": sbi_month} if sbi_month else {})},
             "schemesExpected": len(schemes), "schemesCompared": len(common),
             "schemeIds": common, "universeMapped": len(mapping), "adjustedForCorporateActions": False,
@@ -321,6 +321,7 @@ def main():
             raise ValueError(f"Refusing to regress {amc} disclosure date")
     write_json(history_path, history)
     write_json(ROOT / "mf_holdings.json", snapshot)
+    write_json(ROOT / "mf_holdings_v2.json", snapshot)
     print(f"Published {args.month}: {snapshot['schemesCompared']}/{snapshot['schemesExpected']} schemes")
 
 
