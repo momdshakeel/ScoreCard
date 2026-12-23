@@ -2,9 +2,9 @@
 
 ## Coverage
 
-Phase 2 tracks 12 selected active equity schemes from PPFAS and SBI. It does not cover the entire Indian mutual fund industry. The current snapshot records the latest verified month separately for each AMC. SBI can lag PPFAS by one month when its latest workbook is unavailable.
+Phase 3 tracks 17 selected active equity schemes from PPFAS, SBI and Groww. It does not cover the entire Indian mutual fund industry. The current snapshot records the latest verified month separately for each AMC. SBI can lag the other AMCs by one month when its latest workbook is unavailable.
 
-Sources are the public [PPFAS portfolio disclosures](https://amc.ppfas.com/downloads/portfolio-disclosure/) and [SBI portfolios](https://www.sbimf.com/portfolios). Holdings are matched to Nifty Total Market constituents by ISIN. Each selected scheme needs four consecutive monthly statements. An update with incomplete coverage or a regressing source date is rejected, leaving the published snapshot in place.
+Sources are the public [PPFAS portfolio disclosures](https://amc.ppfas.com/downloads/portfolio-disclosure/), [SBI portfolios](https://www.sbimf.com/portfolios) and [Groww portfolio disclosures](https://www.growwmf.in/statutory-disclosure/portfolio). Holdings are matched to Nifty Total Market constituents by ISIN. Each selected scheme needs four consecutive monthly statements. An update with incomplete coverage or a regressing source date is rejected, leaving the published snapshot in place.
 
 ## Reading the scanner
 
@@ -39,6 +39,8 @@ Use `python update_mf_holdings.py --month 2026-11` to specify the PPFAS target m
 
 The backup before phase 2 is in `backups/mf-phase2-before-20261223-170527`. Restore the app and data files from it. If the phase was committed separately, reverting that commit restores the previous version. Keep the backup until the restored app has been checked.
 
+The phase 3 backup is in `backups/mf-expand-before-20261223-173606`. Restore the updater, source configuration, history and both holdings snapshots together to return to phase 2.
+
 ## Further expansion
 
-Add other AMCs after verifying their public workbook formats, dates, identifiers and usage terms. Corporate-action adjustments and historical testing should precede any use of the signal in the setup score.
+Add other AMCs after verifying their public workbook formats, dates, identifiers and usage terms. Corporate-action adjustments and historical testing should precede any use of the signal in the setup score. Each AMC receives equal weight in the breadth calculation, including Groww.

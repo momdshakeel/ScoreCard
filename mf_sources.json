@@ -1,5 +1,5 @@
 {
-  "scope": "Selected active equity schemes · PPFAS and SBI",
+  "scope": "Selected active equity schemes · PPFAS, SBI and Groww",
   "schemes": [
     {"id": "PPFCF", "name": "Parag Parikh Flexi Cap Fund"},
     {"id": "PPTSF", "name": "Parag Parikh ELSS Tax Saver Fund"},
@@ -7,6 +7,16 @@
   ],
   "urlTemplate": "https://amc.ppfas.com/downloads/portfolio-disclosure/{year}/{scheme}_PPFAS_Monthly_Portfolio_Report_{monthName}_{day}_{year}.xlsx",
   "universeUrl": "https://nsearchives.nseindia.com/content/indices/ind_niftytotalmarket_list.csv",
+  "groww": {
+    "pageUrl": "https://www.growwmf.in/statutory-disclosure/portfolio",
+    "schemes": [
+      {"id": "IB01", "name": "Groww Large Cap Fund"},
+      {"id": "IB11", "name": "Groww ELSS Tax Saver Fund"},
+      {"id": "IB13", "name": "Groww Value Fund"},
+      {"id": "IB29", "name": "Groww Multicap Fund"},
+      {"id": "IB60", "name": "Groww Small Cap Fund"}
+    ]
+  },
   "sbi": {
     "urlTemplate": "https://www.sbimf.com/docs/default-source/scheme-portfolios/all-schemes-monthly-portfolio---as-on-{ordinal}-{monthLower}-{year}.xlsx",
     "schemes": [

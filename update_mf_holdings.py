@@ -7,6 +7,7 @@ import argparse
 import calendar
 import csv
 import datetime as dt
+import html
 import io
 import json
 import math
@@ -14,6 +15,7 @@ import re
 import subprocess
 import time
 import urllib.request
+import urllib.parse
 from pathlib import Path
 
 import openpyxl
@@ -54,6 +56,85 @@ def sbi_url(template, month):
     day = calendar.monthrange(year, m)[1]
     suffix = "th" if 10 <= day % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th")
     return template.format(ordinal=f"{day}{suffix}", monthLower=calendar.month_name[m].lower(), year=year)
+
+
+def groww_links(page):
+    """Read dated monthly workbook links from Groww's public disclosure page."""
+    links = {}
+    pattern = r'''["']([^"'<> ]+\.xlsx(?:\?[^"'<> ]*)?)["']'''
+    for raw in re.findall(pattern, page, re.I):
+        url = html.unescape(raw)
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme != "https" or parts.hostname != "assets-netstorage.growwmf.in":
+            continue
+        path = urllib.parse.unquote(parts.path)
+        if "/portfolio/" not in path.lower():
+            continue
+        match = re.search(r"/Monthly Portfolio\s*-\s*([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})\.xlsx$", path, re.I)
+        if not match:
+            continue
+        name, day, year = match.groups()
+        month = next((i for i in range(1, 13) if name.lower() in
+                      (calendar.month_name[i].lower(), calendar.month_abbr[i].lower())), None)
+        if month and int(day) == calendar.monthrange(int(year), month)[1]:
+            key = f"{year}-{month:02d}"
+            links.setdefault(key, urllib.parse.quote(url, safe=":/%?=&"))
+    return links
+
+
+def parse_groww_workbook(data, schemes, month):
+    book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    result = {}
+    year, m = map(int, month.split("-"))
+    date_label = f"portfolio as on {calendar.monthrange(year, m)[1]:02d}-{calendar.month_abbr[m]}-{year}".lower()
+    wanted = {s["id"]: s["name"] for s in schemes}
+    try:
+        for sheet in book:
+            rows = sheet.iter_rows(max_col=10, values_only=True)
+            first = next(rows, ())
+            title = str(first[1] or "") if len(first) > 1 else ""
+            match = re.match(r"^(IB\d+)\s*-\s*(.+)$", title, re.I)
+            if not match or match.group(1).upper() not in wanted:
+                continue
+            sid = match.group(1).upper()
+            if match.group(2).strip().casefold() != wanted[sid].casefold() or sid in result:
+                raise ValueError(f"Unexpected Groww scheme name for {sid}")
+            dated = False
+            header = None
+            equity = False
+            positions = {}
+            for i, row in enumerate(rows):
+                cells = [str(v or "").strip().lower() for v in row]
+                if i < 12 and any(date_label in c for c in cells):
+                    dated = True
+                if "isin" in cells and "quantity" in cells:
+                    header = (cells.index("isin"), cells.index("quantity"))
+                    continue
+                if "equity & equity related" in cells:
+                    equity = True
+                    continue
+                if not header or not equity:
+                    continue
+                a, b = header
+                isin = str(row[a] or "").strip().upper()
+                if not ISIN.fullmatch(isin):
+                    if positions and any(cells):
+                        equity = False
+                    continue
+                try:
+                    qty = float(str(row[b]).replace(",", ""))
+                except (ValueError, TypeError):
+                    continue
+                if math.isfinite(qty) and qty > 0 and qty.is_integer():
+                    positions[isin] = positions.get(isin, 0) + int(qty)
+            if not dated or not header or len(positions) < 10:
+                raise ValueError(f"Unrecognized or incomplete Groww portfolio {sid} {month}")
+            result[sid] = positions
+        if set(result) != set(wanted):
+            raise ValueError("Missing Groww scheme sheets")
+        return result
+    finally:
+        book.close()
 
 
 def parse_sbi_workbook(data, schemes, month):
@@ -207,11 +288,13 @@ def accumulation_signal(pairs):
     return result
 
 
-def build_snapshot(history, mapping, config, month, sbi_month=None):
+def build_snapshot(history, mapping, config, month, sbi_month=None, groww_month=None):
     schemes = [s["id"] for s in config["schemes"]]
     sbi_ids = ["SBI:" + s["id"] for s in config.get("sbi", {}).get("schemes", [])] if sbi_month else []
-    schemes += sbi_ids
-    scheme_months = {s: sbi_month if s in sbi_ids else month for s in schemes}
+    groww_ids = ["GROWW:" + s["id"] for s in config.get("groww", {}).get("schemes", [])] if groww_month else []
+    schemes += sbi_ids + groww_ids
+    scheme_months = {s: sbi_month if s in sbi_ids else groww_month if s in groww_ids else month for s in schemes}
+    scheme_amcs = {s: "SBI" if s in sbi_ids else "Groww" if s in groww_ids else "PPFAS" for s in schemes}
     common = [s for s in schemes if all(shift_month(scheme_months[s], -i) in history.get(s, {}) for i in range(4))]
     if not common:
         raise ValueError("No schemes have four consecutive verified months")
@@ -220,7 +303,7 @@ def build_snapshot(history, mapping, config, month, sbi_month=None):
         quantities = [history[s][shift_month(scheme_months[s], -i)].get(isin, 0) for s in common for i in range(4)]
         if not any(quantities):
             continue
-        pairs = [("SBI" if s in sbi_ids else "PPFAS", *[history[s][shift_month(scheme_months[s], -i)].get(isin, 0)
+        pairs = [(scheme_amcs[s], *[history[s][shift_month(scheme_months[s], -i)].get(isin, 0)
                   for i in (0, 1, 3)]) for s in common]
         current = sum(p[1] for p in pairs)
         prev1 = sum(p[2] for p in pairs)
@@ -235,7 +318,8 @@ def build_snapshot(history, mapping, config, month, sbi_month=None):
                           "currentQty": current, "baseline3mQty": prev3,
                           "accumulation": accumulation_signal(pairs)}
     return {"version": 1, "signalVersion": 1, "asOf": max(scheme_months.values()), "baseline3m": shift_month(month, -3), "scope": config["scope"],
-            "sourceMonths": {"PPFAS": month, **({"SBI": sbi_month} if sbi_month else {})},
+            "sourceMonths": {"PPFAS": month, **({"SBI": sbi_month} if sbi_month else {}),
+                             **({"Groww": groww_month} if groww_month else {})},
             "schemesExpected": len(schemes), "schemesCompared": len(common),
             "schemeIds": common, "universeMapped": len(mapping), "adjustedForCorporateActions": False,
             "stocks": stocks}
@@ -308,7 +392,34 @@ def main():
                 if old not in {shift_month(sbi_month, -i) for i in range(15)}:
                     del cache[old]
         print(f"Verified SBI {sbi_month}: {len(ids)} selected schemes", flush=True)
-    snapshot = build_snapshot(history, mapping, config, args.month, sbi_month)
+    groww_month = None
+    if config.get("groww"):
+        groww = config["groww"]
+        links = groww_links(download(groww["pageUrl"]).decode("utf-8"))
+        for candidate in (args.month, shift_month(args.month, -1)):
+            if candidate in links:
+                groww_month = candidate
+                break
+        if not groww_month:
+            raise ValueError("No recent Groww monthly disclosure link; previous snapshot retained")
+        for i in range(4):
+            month = shift_month(groww_month, -i)
+            ids = [s["id"] for s in groww["schemes"]]
+            if i and not args.refresh and all(month in history.get("GROWW:" + sid, {}) for sid in ids):
+                continue
+            if month not in links:
+                raise ValueError(f"Missing official Groww workbook link for {month}")
+            positions = parse_groww_workbook(download(links[month]), groww["schemes"], month)
+            for sid in ids:
+                history.setdefault("GROWW:" + sid, {})[month] = positions[sid]
+            time.sleep(0.3)
+        for sid in ids:
+            cache = history["GROWW:" + sid]
+            for old in list(cache):
+                if old not in {shift_month(groww_month, -i) for i in range(15)}:
+                    del cache[old]
+        print(f"Verified Groww {groww_month}: {len(ids)} selected schemes", flush=True)
+    snapshot = build_snapshot(history, mapping, config, args.month, sbi_month, groww_month)
     if snapshot["schemesCompared"] != snapshot["schemesExpected"]:
         raise ValueError("Incomplete scheme coverage; previous published data retained")
     if not snapshot["stocks"]:
