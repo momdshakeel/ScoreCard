@@ -282,6 +282,27 @@
     });
   });
   syncTabs();
+  const scanTable = document.getElementById('scanTable');
+  const scanWrap = document.getElementById('scanTableWrap');
+  const scanHeaders = scanTable?.tHead?.rows?.[0]?.cells;
+  if (scanWrap?.style && scanHeaders?.length >= 3) {
+    const updateFrozenColumns = () => {
+      const starWidth = scanHeaders[0].getBoundingClientRect().width;
+      const symbolWidth = scanHeaders[1].getBoundingClientRect().width;
+      if (starWidth && symbolWidth) {
+        scanWrap.style.setProperty('--scan-star-width', starWidth + 'px');
+        scanWrap.style.setProperty('--scan-symbol-width', symbolWidth + 'px');
+      }
+    };
+    updateFrozenColumns();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateFrozenColumns);
+      observer.observe(scanHeaders[0]);
+      observer.observe(scanHeaders[1]);
+    }
+    window.addEventListener('resize', updateFrozenColumns);
+    tabs.forEach(tab => tab.addEventListener('click', updateFrozenColumns));
+  }
   window.addEventListener('resize', draw);
   theme(!!read('nse_theme', false));
   window.ScanDashboard = {matches, toggleWatch, isWatched: s => watched.has(s), update, select, openAnalysis, get selected() { return selected; }};

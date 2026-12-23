@@ -2,6 +2,26 @@
   --surface:#fff; --panel:#f5f8fc; --ink:#17283e; --muted:#586b82;
   --line:#dce5ef; --accent:#1765c1; --green:#137650; --soft:#eaf2fc;
 }
+
+/* Keep the watchlist, symbol and price visible while results scroll. */
+#scanTableWrap {
+  --scan-star-width: 42px;
+  --scan-symbol-width: 110px;
+  isolation:isolate;
+}
+#scanTable thead th:nth-child(-n+3),
+#scanTable tbody tr[data-sym] td:nth-child(-n+3) {
+  position:sticky;
+}
+#scanTable thead th:nth-child(1), #scanTable tbody tr[data-sym] td:nth-child(1) { left:0; }
+#scanTable thead th:nth-child(2), #scanTable tbody tr[data-sym] td:nth-child(2) { left:var(--scan-star-width); }
+#scanTable thead th:nth-child(3), #scanTable tbody tr[data-sym] td:nth-child(3) {
+  left:calc(var(--scan-star-width) + var(--scan-symbol-width)); box-shadow:2px 0 0 var(--line);
+}
+#scanTable tbody tr[data-sym] td:nth-child(-n+3) { z-index:1; background:var(--surface); }
+#scanTable tbody tr:hover td:nth-child(-n+3),
+#scanTable tbody tr.selected-result td:nth-child(-n+3) { background:var(--soft); }
+#scanTable thead th:nth-child(-n+3) { z-index:4; background:var(--panel); }
 html[data-theme="dark"] {
   color-scheme:dark;
   --surface:#172335; --panel:#1d2c40; --ink:#e1eaf5; --muted:#a4b5ca;
