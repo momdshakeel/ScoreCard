@@ -2,10 +2,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const mf = require('../mf.js');
 const snapshot = require('../mf_holdings.json');
+const fs = require('node:fs');
+const vm = require('node:vm');
 
 test('published snapshot has coverage and finite quantities', () => {
   assert.ok(mf.validate(snapshot));
-  assert.equal(snapshot.schemesCompared, snapshot.schemesExpected);
+  assert.equal(snapshot.schemesCompared + (snapshot.pendingSchemes || []).length, snapshot.schemesExpected);
+  assert.equal(snapshot.schemeIds.length, snapshot.schemesCompared);
   assert.ok(Object.keys(snapshot.stocks).length > 0);
   for (const row of Object.values(snapshot.stocks)) {
     assert.ok(Number.isFinite(row.delta3m));
@@ -37,4 +40,29 @@ test('signal display handles limited and scored snapshots', () => {
   assert.equal(mf.signalLabel({accumulation:{score:80}}), '80/100');
   assert.equal(mf.matchesSignal('MISSING', 'limited'), true);
   assert.equal(mf.matchesSignal('MISSING', 'broad'), false);
+});
+
+test('versioned snapshot matches the published snapshot and includes signals', () => {
+  const versioned = require('../mf_holdings_v2.json');
+  assert.deepEqual(versioned, snapshot);
+  assert.ok(mf.validate(versioned));
+  assert.equal(mf.validate({...versioned, signalVersion:undefined}), false);
+  assert.ok(Object.values(versioned.stocks).some(row => Number.isFinite(row.accumulation?.score)));
+});
+
+test('browser loads the versioned data and exposes signals after loading', async () => {
+  let ready, requested;
+  const status = {};
+  const done = new Promise(resolve => { ready = resolve; });
+  const window = {};
+  const document = {getElementById:() => status, dispatchEvent:ready};
+  const fetch = async (url, options) => {
+    requested = [url, options.cache];
+    return {ok:true, json:async () => snapshot};
+  };
+  vm.runInNewContext(fs.readFileSync('mf.js','utf8'), {window, document, fetch, Event:class {}});
+  await done;
+  assert.deepEqual(requested, ['mf_holdings_v2.json', 'no-cache']);
+  assert.ok(window.NSEMF.get('ABB').accumulation);
+  assert.match(status.textContent, /stocks scored/);
 });
