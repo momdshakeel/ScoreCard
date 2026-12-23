@@ -5,6 +5,17 @@ const snapshot = require('../mf_holdings.json');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
+test('scoring signals require recent data and sufficient coverage', () => {
+  const signal = {score:70, participatingSchemes:3, participatingAmcs:2};
+  const data = {asOf:'2026-11', stocks:{ABC:{accumulation:signal}}};
+  const now = new Date('2026-12-15T00:00:00Z');
+  assert.deepEqual(mf.scoringSignal(data, 'ABC', now), signal);
+  assert.equal(mf.scoringSignal({...data,asOf:'2026-08'}, 'ABC', now), null);
+  assert.equal(mf.scoringSignal({...data,asOf:'2027-01'}, 'ABC', now), null);
+  assert.equal(mf.scoringSignal(data, 'OTHER', now), null);
+  assert.equal(mf.scoringSignal({...data,stocks:{ABC:{accumulation:{...signal,participatingAmcs:1}}}}, 'ABC', now), null);
+});
+
 test('published snapshot has coverage and finite quantities', () => {
   assert.ok(mf.validate(snapshot));
   assert.equal(snapshot.schemesCompared + (snapshot.pendingSchemes || []).length, snapshot.schemesExpected);
