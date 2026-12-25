@@ -172,7 +172,7 @@
       const signalTone = signal?.status === 'Broad accumulation' ? 'good' : signal?.status === 'Distribution' ? 'bad' : '';
       const signalInner = signal ? `<span class="pattern-cell" title="${signal.status} - ${signal.participatingSchemes} schemes - ${signal.participatingAmcs} AMCs - ${signal.flaggedSchemes} large jumps excluded"><b>${window.NSEMF.signalLabel(mf)}</b><small class="pattern-tag ${signalTone === 'good' ? 'pass' : signalTone === 'bad' ? 'fail' : 'na'}">${signal.status}</small></span>` : '<span class="muted-dash">—</span>';
       const signalCell = `<button type="button" class="mf-signal-btn" data-mf-symbol="${r.symbol}" aria-label="View MF holdings for ${r.symbol}">${signalInner}</button>`;
-      return `<tr data-sym="${r.symbol}" class="${window.ScanDashboard.selected === r.symbol ? 'selected-result' : ''}">`
+      return `<tr data-sym="${r.symbol}" class="${window.ScanDashboard.selected === r.symbol ? 'selected-result' : ''}">
         <td><button class="star-btn" type="button" aria-label="Toggle watchlist for ${r.symbol}" aria-pressed="${window.ScanDashboard.isWatched(r.symbol)}">${window.ScanDashboard.isWatched(r.symbol) ? '★' : '☆'}</button></td>
         <td class="sym"><button class="symbol-link" type="button" aria-label="Open chart for ${r.symbol}">${r.symbol}</button></td>
         <td>₹${r.price != null ? r.price.toFixed(2) : "—"}</td>
