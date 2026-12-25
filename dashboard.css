@@ -178,23 +178,6 @@ body { padding:clamp(8px,2vw,28px); color:var(--ink); }
 .ema-line.align-down .ema-arrow { color:#9e2c2c; }
 .ema-cross.ema-bull { border-left:2px solid #2e8b57; padding-left:5px; }
 .ema-cross.ema-bear { border-left:2px solid #d4585f; padding-left:5px; }
-/* Phase-1 chart drawing toolbar & overlay */
-#chartContainer { position:relative; }
-#drawCanvas { position:absolute; top:0; left:0; display:none; z-index:5; pointer-events:none; touch-action:none; }
-.draw-toolbar { gap:6px; padding:8px 10px; background:var(--panel); border:1px solid var(--line); border-radius:12px; margin-bottom:10px; }
-.draw-toolbar .tf-btn { padding:4px 10px; font-size:.78rem; }
-.draw-toolbar .tf-btn:disabled { opacity:.4; cursor:not-allowed; }
-.draw-toolbar .sub-select { padding:4px 6px; font-size:.78rem; }
-.draw-sep { width:1px; height:20px; background:var(--line); margin:0 2px; }
-.draw-swatch { width:18px; height:18px; border-radius:50%; border:2px solid transparent; padding:0; cursor:pointer; }
-.draw-swatch.active { border-color:#17283e; box-shadow:0 0 0 2px #fff inset; }
-.draw-input {
-  position:absolute; z-index:8; width:170px; padding:4px 7px; font-size:.8rem;
-  border:1px solid #1a6ed8; border-radius:6px; box-shadow:0 3px 10px rgba(0,0,0,.18);
-  outline:none; background:#fff; color:#17283e;
-}
-html[data-theme="dark"] .draw-swatch.active { border-color:#e1eaf5; box-shadow:0 0 0 2px #1d2c40 inset; }
-html[data-theme="dark"] .draw-input { background:var(--panel); color:var(--ink); }
 html[data-theme="dark"] body { background:#101a28; }
 html[data-theme="dark"] :is(.subhead,.score-panel,.analytics-card,.checklist-section,.chart-wrap,.vcp-info,.metric,.atr-box,.symbol-dropdown,.symbol-item,.tf-btn,.sub-select,.ov-toggle,.reset-btn,.symbol-item:hover,.chart-symbol) {
   background:var(--panel); color:var(--ink); border-color:var(--line);

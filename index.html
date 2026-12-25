@@ -184,7 +184,7 @@
   #chartPopup .pp-badge.hvy { background:#2962FF; color:#fff; }
   #chartPopup .pp-badge.hvq { background:#00B0FF; color:#fff; }
 </style>
-<link rel="stylesheet" href="dashboard.css?v=8" />
+<link rel="stylesheet" href="dashboard.css?v=7" />
 </head>
 <body>
 <div class="container" id="app">
@@ -433,37 +433,8 @@
       </select>
     </div>
 
-    <div class="chart-controls draw-toolbar" id="drawToolbar">
-      <span class="tf-label">Draw:</span>
-      <button id="drawLock" class="tf-btn active" type="button" aria-pressed="true" title="Lock drawings so chart pan/zoom works normally">🔒 Lock</button>
-      <button class="tf-btn draw-tool" data-tool="select" type="button" aria-pressed="false" title="Select and move a drawing; drag handles to resize, Delete to remove">Select &amp; move</button>
-      <button class="tf-btn draw-tool" data-tool="trend" type="button" aria-pressed="false" title="Trend line: click start and end">Trend line</button>
-      <button class="tf-btn draw-tool" data-tool="horizontal" type="button" aria-pressed="false" title="Horizontal line: click once on a price level">Horizontal</button>
-      <button class="tf-btn draw-tool" data-tool="pctMove" type="button" aria-pressed="false" title="Price gain/loss %: drag from start price to end price; shows % change, price delta and days">% Move</button>
-      <button class="tf-btn draw-tool" data-tool="dateRange" type="button" aria-pressed="false" title="Date range: drag between two dates">Date range</button>
-      <button class="tf-btn draw-tool" data-tool="arrow" type="button" aria-pressed="false" title="Arrow: drag from start to head">Arrow</button>
-      <button class="tf-btn draw-tool" data-tool="text" type="button" aria-pressed="false" title="Text: click on the chart and type">Text</button>
-      <button class="tf-btn draw-tool" data-tool="priceLabel" type="button" aria-pressed="false" title="Price label: click a price level and type a right-axis label">Price label</button>
-      <span class="draw-sep"></span>
-      <button class="draw-swatch active" data-color="#26a69a" type="button" aria-label="Green" title="Green"></button>
-      <button class="draw-swatch" data-color="#ef5350" type="button" aria-label="Red" title="Red"></button>
-      <button class="draw-swatch" data-color="#ffb300" type="button" aria-label="Yellow" title="Yellow"></button>
-      <button class="draw-swatch" data-color="#2962ff" type="button" aria-label="Blue" title="Blue"></button>
-      <select id="drawWidth" class="sub-select" aria-label="Line thickness" title="Line thickness">
-        <option value="1">Thin</option>
-        <option value="2" selected>Medium</option>
-        <option value="3">Bold</option>
-      </select>
-      <span class="draw-sep"></span>
-      <button id="drawUndo" class="tf-btn" type="button" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
-      <button id="drawRedo" class="tf-btn" type="button" title="Redo (Ctrl+Shift+Z)" disabled>↷ Redo</button>
-      <button id="drawDelete" class="tf-btn" type="button" title="Delete selected drawing (Delete key)" disabled>✕ Delete</button>
-      <button id="drawToggle" class="tf-btn" type="button" aria-pressed="true" title="Hide or show drawings">👁 Show</button>
-      <button id="drawClear" class="tf-btn" type="button" title="Clear all drawings for this symbol and interval" disabled>Clear all</button>
-    </div>
-
     <div class="chart-wrap" id="mainChartWrap">
-      <div id="chartContainer"><canvas id="drawCanvas" aria-label="Chart drawings overlay"></canvas></div>
+      <div id="chartContainer"></div>
       <div id="chartEmpty">
         <i class="fas fa-chart-area" style="font-size:3rem;"></i>
         <p>Search a stock above to see its 5-year price chart</p>
@@ -679,7 +650,6 @@
 <script src="scoring.js?v=4"></script>
 <script src="chart-timeframes.js?v=1"></script>
 <script src="weinstein.js?v=1"></script>
-<script src="drawings.js?v=2"></script>
 
 <script>
 (function () {
@@ -1210,7 +1180,7 @@
   }
 
   /* CHART */
-  let priceChart = null, subChart = null, drawingLayer = null;
+  let priceChart = null, subChart = null;
   function chartColors() {
     const dark = document.documentElement.dataset.theme === 'dark';
     return {
@@ -1320,37 +1290,9 @@
     window.addEventListener('resize', resizeCharts);
     attachCrosshairHandler();
     if (subChart) syncTimeScales();
-    initDrawings();
-  }
-
-  let barMapRef = null, barMap = null;
-  function barAtTime(t) {
-    if (barMapRef !== viewRows) {
-      barMapRef = viewRows;
-      barMap = new Map();
-      if (viewRows) for (const r of viewRows) barMap.set(Math.floor(r.t / 1000), r);
-    }
-    return barMap ? (barMap.get(t) || null) : null;
-  }
-  function drawingContextKey() {
-    return chartSymbol + '|' + chartInterval + '|' + chartType;
-  }
-  function initDrawings() {
-    if (drawingLayer) return;
-    const canvas = document.getElementById('drawCanvas');
-    const toolbar = document.getElementById('drawToolbar');
-    if (!canvas || !toolbar || !window.ChartDrawings) return;
-    if (!canvas.isConnected) chartContainer.appendChild(canvas);
-    drawingLayer = window.ChartDrawings.create({
-      chart: priceChart, series: priceSeries,
-      container: chartContainer, canvas, toolbar,
-      getBarAtTime: barAtTime,
-      contextKey: drawingContextKey()
-    });
   }
 
   function rebuildChart() {
-    if (drawingLayer) { drawingLayer.destroy(); drawingLayer = null; }
     if (priceChart) { try { priceChart.remove(); } catch (e) {} }
     priceChart = null;
     priceSeries = null;
@@ -1364,7 +1306,6 @@
   function resizeCharts() {
     if (priceChart && chartContainer.clientWidth > 0) priceChart.applyOptions({ width: chartContainer.clientWidth });
     if (subChart && subChartContainer.clientWidth > 0) subChart.applyOptions({ width: subChartContainer.clientWidth });
-    if (drawingLayer) drawingLayer.redraw();
   }
 
   function prepareChartView() {
@@ -1625,10 +1566,6 @@
       else priceData.push({ time, open: r.o, high: r.h, low: r.l, close: r.c });
     }
     priceSeries.setData(priceData);
-    if (drawingLayer) {
-      drawingLayer.setContext(drawingContextKey());
-      drawingLayer.attachSeries(priceSeries);
-    }
     setIfChecked('ovEMA10',  ema10Series,  viewSeries.ema10,  cutoff);
     setIfChecked('ovEMA20',  ema20Series,  viewSeries.ema20,  cutoff);
     setIfChecked('ovEMA50',  ema50Series,  viewSeries.ema50,  cutoff);
@@ -1676,7 +1613,6 @@
       priceChart.applyOptions({ width: chartContainer.clientWidth });
       priceChart.timeScale().fitContent();
     }
-    if (drawingLayer) drawingLayer.redraw();
     renderSubChart(cutoff);
   }
 
