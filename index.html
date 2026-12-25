@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>ðŸ“ˆ Advanced Stock Entry Scorecard â€” NSE</title>
+<title>📈 Advanced Stock Entry Scorecard — NSE</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -87,7 +87,7 @@
   .help-box { margin-top:14px; background:rgba(255,255,255,.10); border-radius:12px; padding:10px 14px; font-size:.82rem; color:#dbe9ff; }
   .help-box summary { cursor:pointer; font-weight:600; list-style:none; }
   .help-box summary::-webkit-details-marker { display:none; }
-  .help-box summary::before { content:'ðŸ”§ '; }
+  .help-box summary::before { content:'🔧 '; }
   .help-box ol { margin:8px 0 0 18px; line-height:1.7; }
   .help-box code { background:rgba(0,0,0,.25); padding:1px 6px; border-radius:4px; font-size:.78rem; }
   .chart-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; padding:0 4px; }
@@ -201,7 +201,7 @@
     Analyze a stock, review its signals and chart, or scan the NSE market.
   </div>
   <div class="delivery-freshness" role="status">
-    <span data-delivery-status>Loading NSE delivery reportâ€¦</span>
+    <span data-delivery-status>Loading NSE delivery report…</span>
     <button id="reloadDelivery" class="dash-button" type="button">Reload report</button>
   </div>
 
@@ -209,7 +209,7 @@
     <div class="search-row">
       <div class="search-input-wrap">
         <input class="search-input" id="symbolInput" aria-label="Stock symbol" autocomplete="off" spellcheck="false"
-               placeholder="Search any NSE stock â€” RELIANCE, TCS, IRFC, TATAPOWERâ€¦" />
+               placeholder="Search any NSE stock — RELIANCE, TCS, IRFC, TATAPOWER…" />
         <div class="symbol-dropdown" id="symbolDropdown"></div>
       </div>
       <button class="search-btn" id="searchBtn"><i class="fas fa-magnifying-glass"></i> Analyze</button>
@@ -222,32 +222,32 @@
       <summary>Data not loading? Confirm your Cloudflare Worker is deployed and wired.</summary>
       <ol>
         <li>Open your worker URL + <code>/?health=1</code> in a new tab. It must return <code>{"ok":true,...}</code>, not "Hello World!".</li>
-        <li>If it says "Hello World!", go to Cloudflare â†’ Workers â†’ <b>yahoo-proxy</b> â†’ Edit code â†’ paste worker code â†’ <b>Save and Deploy</b>.</li>
+        <li>If it says "Hello World!", go to Cloudflare → Workers → <b>yahoo-proxy</b> → Edit code → paste worker code → <b>Save and Deploy</b>.</li>
         <li>Open <code>index.html</code> and confirm <code>CUSTOM_PROXY</code> equals your worker URL (no trailing slash).</li>
       </ol>
     </details>
   </div>
 
   <div class="tab-nav">
-    <button class="tab-btn active" data-tab="basic">ðŸ“‹ Basic Checklist</button>
-    <button class="tab-btn" data-tab="advanced">ðŸ“Š Advanced Analytics</button>
-    <button class="tab-btn" data-tab="chart">ðŸ“ˆ Price Chart</button>
-    <button class="tab-btn" data-tab="scan">ðŸ” NSE Total Market Scan</button>
+    <button class="tab-btn active" data-tab="basic">📋 Basic Checklist</button>
+    <button class="tab-btn" data-tab="advanced">📊 Advanced Analytics</button>
+    <button class="tab-btn" data-tab="chart">📈 Price Chart</button>
+    <button class="tab-btn" data-tab="scan">🔍 NSE Total Market Scan</button>
   </div>
 
   <div id="tab-basic" class="tab-content active">
     <div class="grid-2col">
       <div>
         <div class="checklist-section">
-          <div class="section-title"><i class="fas fa-bullseye"></i> A. Broker Application Chart â€” Entry Conditions</div>
+          <div class="section-title"><i class="fas fa-bullseye"></i> A. Broker Application Chart — Entry Conditions</div>
           <div id="groupA"></div>
         </div>
         <div class="checklist-section" style="margin-top:20px;">
-          <div class="section-title"><i class="fas fa-wave-square"></i> B. TradingView Chart â€” ATR Multiple Check</div>
+          <div class="section-title"><i class="fas fa-wave-square"></i> B. TradingView Chart — ATR Multiple Check</div>
           <div id="groupB"></div>
           <div class="atr-box">
             <span class="atr-badge"><i class="far fa-clock"></i> thresholds</span>
-            <span style="font-size:0.8rem;color:#1e3f68;">Stocks: above MA â‰¤10x Â· below MA â‰¤4x</span>
+            <span style="font-size:0.8rem;color:#1e3f68;">Stocks: above MA ≤10x · below MA ≤4x</span>
           </div>
         </div>
         <div class="checklist-section" style="margin-top:20px;">
@@ -269,9 +269,9 @@
         <div style="background:#f4f9ff;border-radius:16px;padding:1rem 1.2rem;border:1px solid #dce5f2;">
           <p style="font-weight:600;color:#102a4b;margin-bottom:6px;"><i class="fas fa-flag-checkered" style="color:#1f6dd0;"></i> Final Decision</p>
           <p style="font-size:0.9rem;color:#2c4a73;line-height:1.5;">
-            <span style="background:#d3ebd3;padding:0.1rem 0.6rem;border-radius:12px;color:#0c481c;">âœ… 70%+ â†’ Consider Entry</span>
-            <span style="background:#fff3cd;padding:0.1rem 0.6rem;border-radius:12px;color:#856404;margin-left:8px;">âš ï¸ 40-69% â†’ Caution</span>
-            <span style="background:#fbe2e2;padding:0.1rem 0.6rem;border-radius:12px;color:#9e2c2c;margin-left:8px;">âŒ Below 40% â†’ Avoid</span>
+            <span style="background:#d3ebd3;padding:0.1rem 0.6rem;border-radius:12px;color:#0c481c;">✅ 70%+ → Consider Entry</span>
+            <span style="background:#fff3cd;padding:0.1rem 0.6rem;border-radius:12px;color:#856404;margin-left:8px;">⚠️ 40-69% → Caution</span>
+            <span style="background:#fbe2e2;padding:0.1rem 0.6rem;border-radius:12px;color:#9e2c2c;margin-left:8px;">❌ Below 40% → Avoid</span>
           </p>
         </div>
       </div>
@@ -295,23 +295,23 @@
     <section class="setup-overview" aria-label="Setup quality">
       <div><span class="setup-eyebrow">Automated daily-bar model</span><h4 id="setupSymbol">Analyze a stock to begin</h4>
         <p id="setupStatus">Search a symbol or open a scanner result.</p></div>
-      <div class="setup-number"><strong id="setupScore">â€”</strong><span>/ 100</span></div>
+      <div class="setup-number"><strong id="setupScore">—</strong><span>/ 100</span></div>
     </section>
     <div class="setup-layout">
       <section class="setup-panel"><h4>Score breakdown</h4><div id="setupComponents"></div></section>
       <section class="setup-panel"><h4>Eligibility checks</h4><div id="setupGates"></div></section>
     </div>
     <details class="setup-method"><summary>Scoring formula and thresholds</summary>
-      <p>Setup score = 14.25% trend + 9.5% Weinstein stage + 23.75% relative strength + 19% base/VCP + 14.25% breakout volume + 14.25% risk and liquidity + 5% MF accumulation. Each component is scaled to 0â€“100. Missing technical components contribute zero and prevent a complete rating. Limited or stale MF data receives a neutral 2.5 of 5 points.
+      <p>Setup score = 14.25% trend + 9.5% Weinstein stage + 23.75% relative strength + 19% base/VCP + 14.25% breakout volume + 14.25% risk and liquidity + 5% MF accumulation. Each component is scaled to 0–100. Missing technical components contribute zero and prevent a complete rating. Limited or stale MF data receives a neutral 2.5 of 5 points.
       </p>
       <ul>
-        <li><b>Trend</b> â€” Seven price and moving-average conditions, scored as passed / 7.</li>
-        <li><b>Weinstein stage</b> â€” Stage 2 scores 85, or 100 with volume confirmation, and 65 when late. Stages 1, 3 and 4 score 35, 20 and 0.</li>
-        <li><b>Relative strength</b> â€” Nifty Total Market universe percentile rating (1â€“99), using 3/6/9/12-month price returns weighted 40/20/20/20. A fresh scan is required.</li>
-        <li><b>Base / VCP</b> â€” Ready VCP scores 100. Contracting patterns score up to 75, active bases 55 and confirmed breakouts without a contracting pattern 65.</li>
-        <li><b>Breakout volume</b> â€” Uses the volume breakout score for confirmed events. Weak events are capped at 45 and failed or absent events score zero.</li>
-        <li><b>Risk and liquidity</b> â€” Equal thirds for turnover, EMA50 distance in ATR units and pivot distance. Eligibility requires turnover â‰¥ â‚¹5 crore, ATR distance â‰¤ 7 and pivot distance from âˆ’10% to +5%.</li>
-        <li><b>MF accumulation</b> â€” Uses the monthly MF Signal when at least three schemes and two AMCs participate. Snapshots older than three months receive neutral points. Holdings are unadjusted for corporate actions.</li>
+        <li><b>Trend</b> — Seven price and moving-average conditions, scored as passed / 7.</li>
+        <li><b>Weinstein stage</b> — Stage 2 scores 85, or 100 with volume confirmation, and 65 when late. Stages 1, 3 and 4 score 35, 20 and 0.</li>
+        <li><b>Relative strength</b> — Nifty Total Market universe percentile rating (1–99), using 3/6/9/12-month price returns weighted 40/20/20/20. A fresh scan is required.</li>
+        <li><b>Base / VCP</b> — Ready VCP scores 100. Contracting patterns score up to 75, active bases 55 and confirmed breakouts without a contracting pattern 65.</li>
+        <li><b>Breakout volume</b> — Uses the volume breakout score for confirmed events. Weak events are capped at 45 and failed or absent events score zero.</li>
+        <li><b>Risk and liquidity</b> — Equal thirds for turnover, EMA50 distance in ATR units and pivot distance. Eligibility requires turnover ≥ ₹5 crore, ATR distance ≤ 7 and pivot distance from −10% to +5%.</li>
+        <li><b>MF accumulation</b> — Uses the monthly MF Signal when at least three schemes and two AMCs participate. Snapshots older than three months receive neutral points. Holdings are unadjusted for corporate actions.</li>
       </ul>
       <p>Strong setup requires 80+ on both the combined and technical scores, a confirmed breakout and all eligibility checks, including Weinstein Stage 2, RS Rating above 50, at least 5/7 trend checks and no failed breakout. Watch starts at 70. Scores are screening heuristics and have not been validated as probabilities or backtested returns.</p>
     </details>
@@ -372,9 +372,9 @@
 
     <div style="background:#f8faff;border-radius:16px;padding:1.2rem 1.5rem;border:1px solid #e6ecf5;">
       <h3 style="font-size:0.95rem;color:#102a4b;margin-bottom:12px;"><i class="fas fa-list-ul" style="color:#1a6ed8;"></i> Detailed Breakdown</h3>
-      <div class="detail-row"><span class="detail-label">âœ… Basic Score (Checked/Total)</span><span class="detail-value" id="basicScoreDisplay">0%</span></div>
-      <div class="detail-row"><span class="detail-label">ðŸ“Š Weighted Score</span><span class="detail-value" id="weightedScoreDisplay">0%</span></div>
-      <div class="detail-row"><span class="detail-label">ðŸŽ¯ Confluence Bonus Applied</span><span class="detail-value" id="confluenceApplied">No</span></div>
+      <div class="detail-row"><span class="detail-label">✅ Basic Score (Checked/Total)</span><span class="detail-value" id="basicScoreDisplay">0%</span></div>
+      <div class="detail-row"><span class="detail-label">📊 Weighted Score</span><span class="detail-value" id="weightedScoreDisplay">0%</span></div>
+      <div class="detail-row"><span class="detail-label">🎯 Confluence Bonus Applied</span><span class="detail-value" id="confluenceApplied">No</span></div>
       <div class="detail-row"><span class="detail-label">ðŸ† Final Advanced Score</span><span class="detail-value" id="finalAdvancedScore" style="font-size:1.2rem;color:#1a6ed8;">0%</span></div>
     </div>
     </details>
@@ -394,8 +394,8 @@
       <button class="tf-btn active" data-interval="D" aria-pressed="true" aria-label="Daily" title="Daily">D</button>
       <button class="tf-btn" data-interval="W" aria-pressed="false" aria-label="Weekly" title="Weekly">W</button>
       <button class="tf-btn" data-interval="M" aria-pressed="false" aria-label="Monthly" title="Monthly">M</button>
-      <span class="stage-badge stage-unknown" id="chartRSRating">RS Rating â€”</span>
-      <span class="chart-symbol" id="chartSymbol">â€”</span>
+      <span class="stage-badge stage-unknown" id="chartRSRating">RS Rating —</span>
+      <span class="chart-symbol" id="chartSymbol">—</span>
     </div>
     <p id="intervalNote" class="scan-note" hidden>Indicators use the selected interval. Longer averages require enough bars. Base and VCP signals use daily data.</p>
 
@@ -417,9 +417,9 @@
       <label class="ov-toggle"><input type="checkbox" id="ovSMA200"><span class="swatch" style="background:#e57373;"></span> SMA 200</label>
       <label class="ov-toggle"><input type="checkbox" id="ovRS"><span class="swatch" style="background:#9c27b0;"></span> RS vs Total Market</label>
       <label class="ov-toggle"><input type="checkbox" id="ovATR"><span class="swatch" style="background:#ff9800;"></span> ATR Bands</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovVol" checked>ðŸ“Š Volume (HVE/HVY/HVQ)</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovCross">ðŸŽ¯ Cross Markers</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovVCP" checked>ðŸ“¦ Base / Pivot</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovVol" checked>📊 Volume (HVE/HVY/HVQ)</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovCross">🎯 Cross Markers</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovVCP" checked>📦 Base / Pivot</label>
       <label class="ov-toggle"><input type="checkbox" id="ovPattern" checked> VCP pivot</label>
     </div>
 
@@ -443,7 +443,7 @@
 
     <div id="subChartWrap">
       <div class="chart-wrap" style="padding:8px 12px 12px 12px;">
-        <div id="subChartLabel">â€”</div>
+        <div id="subChartLabel">—</div>
         <div id="subChartContainer"></div>
       </div>
     </div>
@@ -455,7 +455,7 @@
       <span class="lg"><span class="sw" style="background:#e91e63;"></span> EMA 20</span>
       <span class="lg"><span class="sw" style="background:#2962ff;"></span> EMA 50</span>
       <span class="lg"><span class="sw" style="background:#ff9800;"></span> EMA 200</span>
-      <span style="margin-left:auto;color:#8aa0bd;">Hover any bar for popup Â· scroll to zoom Â· drag to pan Â· synced panes</span>
+      <span style="margin-left:auto;color:#8aa0bd;">Hover any bar for popup · scroll to zoom · drag to pan · synced panes</span>
     </div>
 
     <div class="vol-legend" id="volLegend"></div>
@@ -470,23 +470,23 @@
   <dialog id="fundDialog" class="fund-dialog" aria-labelledby="fundDialogTitle">
     <div class="fund-dialog-head">
       <h3 id="fundDialogTitle" class="analytics-title">Fundamentals snapshot</h3>
-      <button id="closeFundamentals" class="dash-button" type="button" aria-label="Close fundamentals">âœ•</button>
+      <button id="closeFundamentals" class="dash-button" type="button" aria-label="Close fundamentals">✕</button>
     </div>
     <p id="fundStatus" class="fund-status" role="status">Select a stock to view its fundamentals.</p>
     <div id="fundSnapshot" hidden>
       <div class="fund-heading"><h4 id="fundCompany"></h4><span id="fundSource"></span></div>
       <div class="fund-tables">
         <section class="fund-card"><h4>Quarterly results</h4>
-          <div class="fund-table-wrap"><table><thead><tr><th>Quarter</th><th>EPS â‚¹</th><th>YoY</th><th>Sales â‚¹ Cr</th><th>YoY</th></tr></thead><tbody id="fundQuarterly"></tbody></table></div>
+          <div class="fund-table-wrap"><table><thead><tr><th>Quarter</th><th>EPS ₹</th><th>YoY</th><th>Sales ₹ Cr</th><th>YoY</th></tr></thead><tbody id="fundQuarterly"></tbody></table></div>
         </section>
         <section class="fund-card"><h4>Annual EPS</h4>
-          <div class="fund-table-wrap"><table><thead><tr><th>Year</th><th>EPS â‚¹</th></tr></thead><tbody id="fundAnnual"></tbody></table></div>
+          <div class="fund-table-wrap"><table><thead><tr><th>Year</th><th>EPS ₹</th></tr></thead><tbody id="fundAnnual"></tbody></table></div>
         </section>
       </div>
       <div id="fundMetrics" class="fund-metrics"></div>
       <div id="fundGrowth" class="fund-growth"></div>
     </div>
-    <a id="fundScreenerLink" class="dash-button" target="_blank" rel="noopener noreferrer">Open on Screener â†—</a>
+    <a id="fundScreenerLink" class="dash-button" target="_blank" rel="noopener noreferrer">Open on Screener ↗</a>
   </dialog>
 
   <dialog id="mfModal" class="fund-dialog mf-dialog" aria-labelledby="mfDialogTitle">
@@ -546,7 +546,7 @@
     <h3 style="margin-bottom:16px;color:#102a4b;"><i class="fas fa-magnifying-glass-chart" style="color:#1a6ed8;"></i> NSE Total Market Scanner (~750 stocks)</h3>
     <div class="dash-stats" id="dashStats" aria-live="polite"></div>
     <details class="watch-panel" id="watchPanel">
-      <summary>â˜… Watchlist <span id="watchCount">0</span></summary>
+      <summary>★ Watchlist <span id="watchCount">0</span></summary>
       <div class="watch-add">
         <label for="watchSymbol">Add NSE symbol</label>
         <input id="watchSymbol" placeholder="e.g. RELIANCE" maxlength="20" autocomplete="off" />
@@ -565,24 +565,24 @@
     <div class="scan-progress" id="scanProgress" role="progressbar" aria-label="Scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="scanProgressFill"></div></div>
     <p id="scanTiming" class="scan-note"></p>
     <p class="scan-note" data-delivery-status></p>
-    <p class="scan-note" id="mfStatus" aria-live="polite">Loading monthly MF holdingsâ€¦</p>
+    <p class="scan-note" id="mfStatus" aria-live="polite">Loading monthly MF holdings…</p>
     <details class="scan-note" id="mfSourceDetails" hidden>
       <summary>MF disclosure months by AMC</summary>
       <ul id="mfSourceList"></ul>
     </details>
     <div class="dash-filters">
       <label>Search results <input id="resultSearch" type="search" placeholder="Symbol" /></label>
-      <label>Base <select id="baseFilter"><option value="">All</option><option>Breakout</option><option>Base</option><option>Weak BO</option><option>â€”</option></select></label>
-      <label>Delivery <select id="deliveryFilter"><option value="">Any</option><option value="50">â‰¥ 50%</option><option value="70">â‰¥ 70%</option><option value="missing">Unavailable</option></select></label>
+      <label>Base <select id="baseFilter"><option value="">All</option><option>Breakout</option><option>Base</option><option>Weak BO</option><option>—</option></select></label>
+      <label>Delivery <select id="deliveryFilter"><option value="">Any</option><option value="50">≥ 50%</option><option value="70">≥ 70%</option><option value="missing">Unavailable</option></select></label>
       <label>MF holdings 3M <select id="mfFilter"><option value="">Any</option><option value="up">Quantity increased</option><option value="down">Quantity decreased</option><option value="new">New vs 3M ago</option></select></label>
       <label>MF signal <select id="mfSignalFilter"><option value="">Any</option><option value="broad">Broad accumulation</option><option value="mixed">Mixed</option><option value="distribution">Distribution</option><option value="limited">Limited coverage</option></select></label>
-      <label>Trend <select id="trendFilter"><option value="">Any</option><option value="8">8/8</option><option value="7">â‰¥ 7/8</option></select></label>
-      <label>Weinstein stage <select id="stageFilter"><option value="">Any</option><option value="1">Stage 1 Â· Basing</option><option value="2">Stage 2 Â· Advancing</option><option value="3">Stage 3 Â· Topping</option><option value="4">Stage 4 Â· Declining</option><option value="unknown">Unclassified</option></select></label>
-      <label>RS Rating â‰¥ <input id="rsMin" type="number" min="0" max="99" value="0" /></label>
-      <label>Setup score â‰¥ <input id="qualityMin" type="number" min="0" max="100" value="0" /></label>
+      <label>Trend <select id="trendFilter"><option value="">Any</option><option value="8">8/8</option><option value="7">≥ 7/8</option></select></label>
+      <label>Weinstein stage <select id="stageFilter"><option value="">Any</option><option value="1">Stage 1 · Basing</option><option value="2">Stage 2 · Advancing</option><option value="3">Stage 3 · Topping</option><option value="4">Stage 4 · Declining</option><option value="unknown">Unclassified</option></select></label>
+      <label>RS Rating ≥ <input id="rsMin" type="number" min="0" max="99" value="0" /></label>
+      <label>Setup score ≥ <input id="qualityMin" type="number" min="0" max="100" value="0" /></label>
       <label>Setup rating <select id="qualityFilter"><option value="">Any</option><option>Strong setup</option><option>Watch</option><option>Developing</option><option>Filtered out</option><option>Incomplete data</option></select></label>
       <label>Volume breakout <select id="volumeFilter"><option value="">Any</option><option value="confirmed">Confirmed / strong</option><option>Strong Breakout</option><option>Weak Breakout</option><option>Failed Breakout</option></select></label>
-      <label>VCP <select id="vcpFilter"><option value="">Any</option><option value="ready">VCP Ready</option><option value="70">Score â‰¥ 70</option></select></label>
+      <label>VCP <select id="vcpFilter"><option value="">Any</option><option value="ready">VCP Ready</option><option value="70">Score ≥ 70</option></select></label>
       <label>Preset <select id="filterPreset"><option value="">Custom</option><option value="strong">Strong setups</option><option value="breakout">Breakouts</option><option value="volume">Confirmed volume</option><option value="vcp">VCP ready</option><option value="base">Bases</option><option value="delivery">High delivery</option><option value="watch">Watchlist</option></select></label>
       <label><input id="watchOnly" type="checkbox" /> Watchlist only</label>
       <button class="dash-button" id="resetFilters" type="button">Reset filters</button>
@@ -596,24 +596,24 @@
       <table id="scanTable">
         <thead>
           <tr>
-            <th>â˜…</th>
-            <th data-sort="symbol">Symbol <span class="sort-arrow">â†•</span></th>
-            <th data-sort="price">Price <span class="sort-arrow">â†•</span></th>
-            <th data-sort="basic">Basic % <span class="sort-arrow">â†•</span></th>
-            <th data-sort="weighted">Weighted % <span class="sort-arrow">â†•</span></th>
-            <th data-sort="final">Final % <span class="sort-arrow">â†•</span></th>
-            <th data-sort="quality" title="Automated setup score out of 100">Setup <span class="sort-arrow">â†•</span></th>
-            <th data-sort="tt" title="Minervini Trend Template conditions passed out of eight">Trend T. <span class="sort-arrow">â†•</span></th>
-            <th data-sort="rs" title="Nifty Total Market universe RS Rating">RS Rating <span class="sort-arrow">â†•</span></th>
-            <th data-sort="stage" title="Weinstein stage from weekly prices">Stage <span class="sort-arrow">â†•</span></th>
-            <th data-sort="base">Base <span class="sort-arrow">â†•</span></th>
-            <th data-sort="volume" title="Volume breakout score and status">Vol BO <span class="sort-arrow">â†•</span></th>
-            <th data-sort="vcp" title="Volatility Contraction Pattern score">VCP <span class="sort-arrow">â†•</span></th>
-            <th data-sort="delivery">Deliv % <span class="sort-arrow">â†•</span></th>
-            <th data-sort="mf" title="Change in reported share quantity across covered schemes over three months, unadjusted for corporate actions">MF 3M <span class="sort-arrow">â†•</span></th>
-            <th data-sort="mfSignal" title="Breadth of reported holdings changes across selected AMCs">MF Signal <span class="sort-arrow">â†•</span></th>
-            <th data-sort="bulk">Bulk <span class="sort-arrow">â†•</span></th>
-            <th data-sort="inst" title="Available institutional checks passed">Inst <span class="sort-arrow">â†•</span></th>
+            <th>★</th>
+            <th data-sort="symbol">Symbol <span class="sort-arrow">↕</span></th>
+            <th data-sort="price">Price <span class="sort-arrow">↕</span></th>
+            <th data-sort="basic">Basic % <span class="sort-arrow">↕</span></th>
+            <th data-sort="weighted">Weighted % <span class="sort-arrow">↕</span></th>
+            <th data-sort="final">Final % <span class="sort-arrow">↕</span></th>
+            <th data-sort="quality" title="Automated setup score out of 100">Setup <span class="sort-arrow">↕</span></th>
+            <th data-sort="tt" title="Minervini Trend Template conditions passed out of eight">Trend T. <span class="sort-arrow">↕</span></th>
+            <th data-sort="rs" title="Nifty Total Market universe RS Rating">RS Rating <span class="sort-arrow">↕</span></th>
+            <th data-sort="stage" title="Weinstein stage from weekly prices">Stage <span class="sort-arrow">↕</span></th>
+            <th data-sort="base">Base <span class="sort-arrow">↕</span></th>
+            <th data-sort="volume" title="Volume breakout score and status">Vol BO <span class="sort-arrow">↕</span></th>
+            <th data-sort="vcp" title="Volatility Contraction Pattern score">VCP <span class="sort-arrow">↕</span></th>
+            <th data-sort="delivery">Deliv % <span class="sort-arrow">↕</span></th>
+            <th data-sort="mf" title="Change in reported share quantity across covered schemes over three months, unadjusted for corporate actions">MF 3M <span class="sort-arrow">↕</span></th>
+            <th data-sort="mfSignal" title="Breadth of reported holdings changes across selected AMCs">MF Signal <span class="sort-arrow">↕</span></th>
+            <th data-sort="bulk">Bulk <span class="sort-arrow">↕</span></th>
+            <th data-sort="inst" title="Available institutional checks passed">Inst <span class="sort-arrow">↕</span></th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -621,7 +621,7 @@
     </div>
     </div>
     <aside class="preview-pane" aria-label="Selected stock preview">
-      <div class="preview-heading"><strong id="previewSymbol">Stock preview</strong><button id="openStock" class="dash-button" type="button" disabled>Open chart â†—</button></div>
+      <div class="preview-heading"><strong id="previewSymbol">Stock preview</strong><button id="openStock" class="dash-button" type="button" disabled>Open chart ↗</button></div>
       <p id="previewStatus">Select a result to preview its price and signals.</p>
       <button id="retryPreview" class="dash-button" type="button" hidden>Retry chart</button>
       <canvas id="previewChart" height="190" aria-label="Recent closing prices"></canvas>
@@ -639,7 +639,7 @@
 
   <div class="footnote">
     <i class="fas fa-arrow-up" style="color:#2266c0;"></i>
-    Indicators computed client-side from Yahoo Finance daily data (5y) Â· Weekly resampled for Weinstein stage Â· Delivery/Bulk data from NSE public files Â· Educational tool, not investment advice
+    Indicators computed client-side from Yahoo Finance daily data (5y) · Weekly resampled for Weinstein stage · Delivery/Bulk data from NSE public files · Educational tool, not investment advice
   </div>
 </div>
 
@@ -677,7 +677,7 @@
     { group: 'A', id: 'a8',  label: 'MACD line crosses above Signal line (Bullish)', weight: 'high' },
     { group: 'A', id: 'a9',  label: 'MACD Histogram positive', weight: 'medium' },
     { group: 'A', id: 'a10', label: 'Trendline indicates uptrend', weight: 'high' },
-    { group: 'B', id: 'b1',  label: 'ATR Multiple checked (0â€“5x = normal range)', weight: 'medium' },
+    { group: 'B', id: 'b1',  label: 'ATR Multiple checked (0–5x = normal range)', weight: 'medium' },
     { group: 'B', id: 'b2',  label: 'ATR Multiple NOT already >7x for new entry', weight: 'high' },
     { group: 'B', id: 'b3',  label: 'Stock is not excessively extended', weight: 'high' },
     { group: 'C', id: 'c1',  label: 'Stock must be in Stage 2', weight: 'high' },
@@ -685,7 +685,7 @@
     { group: 'C', id: 'c3',  label: 'Stage 2 should not be overly extended', weight: 'medium' }
   ];
   const weightMap      = { high: 10, medium: 7, low: 4 };
-  const weightLabelMap = { high: 'ðŸ”´ High', medium: 'ðŸŸ¡ Medium', low: 'ðŸŸ¢ Low' };
+  const weightLabelMap = { high: '🔴 High', medium: '🟡 Medium', low: '🟢 Low' };
 
   const groups = {
     A: document.getElementById('groupA'),
@@ -983,7 +983,7 @@
     const state = !valid ? 'error' : age > 4 ? 'warning' : 'ok';
     const text = !valid ? 'NSE delivery data unavailable or date invalid.'
       : 'NSE delivery trade date: ' + data.tradeDate +
-        (age > 4 ? ' Â· Stale (' + age + ' calendar days old). Check the updater.' : ' Â· Latest loaded report');
+        (age > 4 ? ' · Stale (' + age + ' calendar days old). Check the updater.' : ' · Latest loaded report');
     document.querySelectorAll('[data-delivery-status]').forEach(el => {
       el.textContent = text; el.dataset.state = state;
     });
@@ -993,7 +993,7 @@
       const res = await fetch('delivery_bulk.json?t=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       deliveryBulkData = await res.json();
-      console.log('âœ… delivery_bulk.json loaded, trade date:', deliveryBulkData.tradeDate);
+      console.log('✅ delivery_bulk.json loaded, trade date:', deliveryBulkData.tradeDate);
     } catch (e) {
       deliveryBulkData = null;
       console.warn('âš ï¸ delivery_bulk.json not available:', e.message);
@@ -1088,7 +1088,7 @@
       const text = await res.text();
       let json;
       try { json = JSON.parse(text); }
-      catch { throw new Error('non-JSON (' + text.slice(0, 60).replace(/\s+/g, ' ') + 'â€¦)'); }
+      catch { throw new Error('non-JSON (' + text.slice(0, 60).replace(/\s+/g, ' ') + '…)'); }
       if (!json || !json.chart) throw new Error('missing .chart');
       if (json.chart.error) throw new Error('chart error: ' + (json.chart.error.description || json.chart.error.code || 'unknown'));
       const r = json.chart.result && json.chart.result[0];
@@ -1137,7 +1137,7 @@
     statusLine.className = 'status' + (cls ? ' ' + cls : '');
   }
   function fmt(n, d) {
-    if (n == null || !isFinite(n)) return 'â€”';
+    if (n == null || !isFinite(n)) return '—';
     return Number(n).toLocaleString('en-IN', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
   }
   function renderMetrics(symbol, m) {
@@ -1145,10 +1145,10 @@
     const items = [
       { k: 'Symbol', v: symbol, c: '' },
       { k: 'Price', v: fmt(m.price, 2), c: '' },
-      { k: 'RSI(14)', v: m.rsi != null ? m.rsi.toFixed(1) : 'â€”', c: m.rsi > 50 ? 'pos' : 'neg' },
-      { k: 'MFI(14)', v: m.mfi != null ? m.mfi.toFixed(1) : 'â€”', c: m.mfi > 50 ? 'pos' : 'neg' },
-      { k: 'MACD', v: m.macd != null ? m.macd.toFixed(2) : 'â€”', c: cls(m.macd) },
-      { k: 'ATR Ã—MA', v: m.atrMultiple != null ? m.atrMultiple.toFixed(2) + 'x' : 'â€”', c: m.atrMultiple <= 5 ? 'pos' : (m.atrMultiple > 7 ? 'neg' : 'neu') },
+      { k: 'RSI(14)', v: m.rsi != null ? m.rsi.toFixed(1) : '—', c: m.rsi > 50 ? 'pos' : 'neg' },
+      { k: 'MFI(14)', v: m.mfi != null ? m.mfi.toFixed(1) : '—', c: m.mfi > 50 ? 'pos' : 'neg' },
+      { k: 'MACD', v: m.macd != null ? m.macd.toFixed(2) : '—', c: cls(m.macd) },
+      { k: 'ATR ×MA', v: m.atrMultiple != null ? m.atrMultiple.toFixed(2) + 'x' : '—', c: m.atrMultiple <= 5 ? 'pos' : (m.atrMultiple > 7 ? 'neg' : 'neu') },
       { k: '50EMA Dist', v: (m.distPct * 100).toFixed(1) + '%', c: cls(m.distPct) },
       { k: 'Stage', v: m.stage, c: m.stageNumber ? 'stage-' + m.stageNumber : 'neu' }
     ];
@@ -1437,18 +1437,18 @@
       else if (m.hvq[i]) { cQ++; lastQ = r.t; }
     }
     const parts = [
-      `<span class="pill p-hve">HVE</span> ${cH}${lastH ? ' Â· last ' + fmtDate(lastH) : ''}`,
-      `<span class="pill p-hvy">HVY</span> ${cY}${lastY ? ' Â· last ' + fmtDate(lastY) : ''}`,
-      `<span class="pill p-hvq">HVQ</span> ${cQ}${lastQ ? ' Â· last ' + fmtDate(lastQ) : ''}`
+      `<span class="pill p-hve">HVE</span> ${cH}${lastH ? ' · last ' + fmtDate(lastH) : ''}`,
+      `<span class="pill p-hvy">HVY</span> ${cY}${lastY ? ' · last ' + fmtDate(lastY) : ''}`,
+      `<span class="pill p-hvq">HVQ</span> ${cQ}${lastQ ? ' · last ' + fmtDate(lastQ) : ''}`
     ];
     volLegendEl.innerHTML =
-      `<b>Volume milestones (visible range):</b> ${parts.join(' &nbsp;Â·&nbsp; ')} ` +
-      `<span style="color:#8aa0bd;">â€” colours: neon/green = HVE, blue/purple = HVY, sky/orange = HVQ, faded = normal</span>`;
+      `<b>Volume milestones (visible range):</b> ${parts.join(' &nbsp;·&nbsp; ')} ` +
+      `<span style="color:#8aa0bd;">— colours: neon/green = HVE, blue/purple = HVY, sky/orange = HVQ, faded = normal</span>`;
   }
 
   /* POPUP */
   function formatIndianVolume(v) {
-    if (v == null || !isFinite(v)) return 'â€”';
+    if (v == null || !isFinite(v)) return '—';
     if (v >= 1e7) return (v / 1e7).toFixed(2) + ' Cr';
     if (v >= 1e5) return (v / 1e5).toFixed(2) + ' L';
     return Math.round(v).toLocaleString('en-IN');
@@ -1495,7 +1495,7 @@
       const ratio = viewCache.rsRatio[idx];
       const max = viewCache.rsMax52 ? viewCache.rsMax52[idx] : null;
       const atHi = max && ratio >= max * 0.999;
-      const val = ratio.toFixed(4) + (atHi ? ' Â· 52W High âœ“' : '');
+      const val = ratio.toFixed(4) + (atHi ? ' · 52W High ✓' : '');
       rows.push(popupRowHTML('RS vs Total Market', val, '#9c27b0'));
     }
     if (document.getElementById('ovVol').checked && viewCache.volMil) {
@@ -1552,7 +1552,7 @@
     chartContainer.style.display = 'block';
     ensureMainChart();
     if (!priceChart || !priceSeries) return;
-    chartSymbolEl.textContent = chartSymbol + ' Â· ' + chartYears + 'Y Â· ' + chartInterval + ' Â· ' +
+    chartSymbolEl.textContent = chartSymbol + ' · ' + chartYears + 'Y · ' + chartInterval + ' · ' +
       ({ hlc: 'HLC', ohlc: 'OHLC', candle: 'Candles', line: 'Line' }[chartType]);
     const cutoff = Date.now() - chartYears * 365.25 * 86400000;
     const priceData = [];
@@ -1623,8 +1623,8 @@
       return;
     }
     subChartWrap.style.display = 'block';
-    const labels = { rsi: 'RSI (14)', mfi: 'MFI (14)', macd: 'MACD (12, 26, 9) â€” blue MACD Â· orange Signal Â· colored Histogram' };
-    subChartLabel.textContent = labels[sel] || 'â€”';
+    const labels = { rsi: 'RSI (14)', mfi: 'MFI (14)', macd: 'MACD (12, 26, 9) — blue MACD · orange Signal · colored Histogram' };
+    subChartLabel.textContent = labels[sel] || '—';
     if (!subChart || subChart._type !== sel) {
       if (subChart) { subChart.remove(); subChart = null; }
       subChartContainer.innerHTML = '';
@@ -1976,10 +1976,10 @@
   }
 
   function instBadge(label, ok, available, extra) {
-    let cls = 'na', txt = 'â€”';
+    let cls = 'na', txt = '—';
     if (available === false) { cls = 'na'; txt = label + ': n/a'; }
-    else if (ok) { cls = 'pass'; txt = label + ': âœ“' + (extra ? ' ' + extra : ''); }
-    else { cls = 'fail'; txt = label + ': âœ—' + (extra ? ' ' + extra : ''); }
+    else if (ok) { cls = 'pass'; txt = label + ': ✓' + (extra ? ' ' + extra : ''); }
+    else { cls = 'fail'; txt = label + ': ✗' + (extra ? ' ' + extra : ''); }
     return `<span class="inst-badge ${cls}">${txt}</span>`;
   }
 
@@ -1987,19 +1987,19 @@
     const el = document.getElementById('patternInfo');
     if (!patterns) { el.hidden = true; return; }
     const v = patterns.volume, p = patterns.vcp;
-    const fmt = (n, suffix = '') => n == null ? 'â€”' : n.toFixed(2) + suffix;
-    const contractionText = p.contractions.map(c => fmt(c.depth, '%')).join(' â†’ ') || 'â€”';
+    const fmt = (n, suffix = '') => n == null ? '—' : n.toFixed(2) + suffix;
+    const contractionText = p.contractions.map(c => fmt(c.depth, '%')).join(' → ') || '—';
     el.hidden = false;
     el.innerHTML = `<h4>Volume breakout &amp; VCP</h4>
       <div class="pattern-cards">
-        <div><b>Volume breakout Â· ${v.score == null ? 'â€”' : v.score + '/100'}</b>
-          <p>${v.status} Â· RVOL ${fmt(v.rvol, 'x')}</p>
-          <p>Pivot â‚¹${fmt(v.pivot)} Â· Close strength ${v.closeStrength == null ? 'â€”' : Math.round(v.closeStrength*100) + '%'}</p>
-          <p>Extension ${fmt(v.extension, '%')} Â· ${v.source || 'No event'}</p></div>
-        <div><b>VCP Â· ${p.score == null ? 'â€”' : p.score + '/100'}</b>
+        <div><b>Volume breakout · ${v.score == null ? '—' : v.score + '/100'}</b>
+          <p>${v.status} · RVOL ${fmt(v.rvol, 'x')}</p>
+          <p>Pivot ₹${fmt(v.pivot)} · Close strength ${v.closeStrength == null ? '—' : Math.round(v.closeStrength*100) + '%'}</p>
+          <p>Extension ${fmt(v.extension, '%')} · ${v.source || 'No event'}</p></div>
+        <div><b>VCP · ${p.score == null ? '—' : p.score + '/100'}</b>
           <p>${p.status}</p><p>Contractions ${contractionText}</p>
-          <p>Pivot â‚¹${fmt(p.pivot)} Â· Volume dry-up ${fmt(p.dryRatio, 'x')}</p>
-          <p>${p.checks ? Object.entries(p.checks).map(([k,ok]) => (ok ? 'âœ“ ' : 'âˆ’ ') + k).join(' Â· ') : ''}</p></div>
+          <p>Pivot ₹${fmt(p.pivot)} · Volume dry-up ${fmt(p.dryRatio, 'x')}</p>
+          <p>${p.checks ? Object.entries(p.checks).map(([k,ok]) => (ok ? '✓ ' : '− ') + k).join(' · ') : ''}</p></div>
       </div><p class="scan-note">Daily-bar heuristics. RVOL uses the prior 50 sessions. A dashed purple line marks the VCP pivot.</p>`;
   }
 
@@ -2020,14 +2020,14 @@
       ['SMA200 rising (22 bars)', c.c3, true, null],
       ['SMA50 > SMA150 & SMA200', c.c4, true, null],
       ['Price > SMA50', c.c5, true, null],
-      ['â‰¥25% above 52-week low', c.c6, true, null],
+      ['≥25% above 52-week low', c.c6, true, null],
       ['Within 25% of 52-week high', c.c7, true, null],
       ['RS beats benchmark', c.c8, baseInfo.rsAvailable, baseInfo.rsDiff]
     ];
     const ttHTML = rows.map(([label, ok, avail, diff]) => {
       let disp, cls, diffTxt = '';
-      if (avail === false) { disp = 'â€”'; cls = ''; diffTxt = ' (benchmark unavailable)'; }
-      else { disp = ok ? 'âœ“' : 'âœ—'; cls = ok ? 'pass' : 'fail'; if (diff != null) diffTxt = ` (${diff.toFixed(1)}%)`; }
+      if (avail === false) { disp = '—'; cls = ''; diffTxt = ' (benchmark unavailable)'; }
+      else { disp = ok ? '✓' : '✗'; cls = ok ? 'pass' : 'fail'; if (diff != null) diffTxt = ` (${diff.toFixed(1)}%)`; }
       return `<div class="tt-row"><span>${label}${diffTxt}</span><span class="${cls}">${disp}</span></div>`;
     }).join('');
     let statusText, statusColor;
@@ -2036,23 +2036,23 @@
       statusText = baseInfo.lastBreakout.vol ? 'ðŸš€ BREAKOUT on volume' : 'âš ï¸ Breakout (weak volume)';
       statusColor = baseInfo.lastBreakout.vol ? '#00c853' : '#9e9e9e';
     } else if (baseInfo.active && baseInfo.current && baseInfo.current.nearPivot) {
-      statusText = 'ðŸŽ¯ Near pivot (within 3%)'; statusColor = '#c79100';
+      statusText = '🎯 Near pivot (within 3%)'; statusColor = '#c79100';
     } else if (baseInfo.active) {
-      statusText = 'ðŸ“Š Base forming'; statusColor = '#1a6ed8';
+      statusText = '📊 Base forming'; statusColor = '#1a6ed8';
     } else if (baseInfo.ttOK) {
-      statusText = 'âœ“ Trend template OK, no active base'; statusColor = '#00c853';
+      statusText = '✓ Trend template OK, no active base'; statusColor = '#00c853';
     } else {
-      statusText = 'âœ— Trend template not met'; statusColor = '#ef5350';
+      statusText = '✗ Trend template not met'; statusColor = '#ef5350';
     }
     let baseDetails = '<p style="color:#8a5b00;font-size:0.82rem;">No active base detected in the last 120 bars.</p>';
     if (baseInfo.current) {
       const cur = baseInfo.current;
       baseDetails = `<div class="kv">
-        <div><b>Pivot (buy point):</b> â‚¹${cur.buyPt.toFixed(2)}</div>
-        <div><b>Pivot level:</b> â‚¹${cur.pivot.toFixed(2)}</div>
-        <div><b>Base low:</b> â‚¹${cur.low.toFixed(2)}</div>
-        <div><b>Buy zone top:</b> â‚¹${(cur.buyPt * 1.05).toFixed(2)}</div>
-        <div><b>Stop loss (7.5%):</b> â‚¹${(cur.buyPt * 0.925).toFixed(2)}</div>
+        <div><b>Pivot (buy point):</b> ₹${cur.buyPt.toFixed(2)}</div>
+        <div><b>Pivot level:</b> ₹${cur.pivot.toFixed(2)}</div>
+        <div><b>Base low:</b> ₹${cur.low.toFixed(2)}</div>
+        <div><b>Buy zone top:</b> ₹${(cur.buyPt * 1.05).toFixed(2)}</div>
+        <div><b>Stop loss (7.5%):</b> ₹${(cur.buyPt * 0.925).toFixed(2)}</div>
         <div><b>Base depth:</b> ${cur.depth.toFixed(1)}%</div>
         <div><b>Base length:</b> ${cur.length} bars</div>
       </div>`;
@@ -2061,8 +2061,8 @@
       const age = lastBarIdx - lb.bar;
       baseDetails = `<div class="kv">
         <div><b>Last breakout:</b> ${age} bar${age === 1 ? '' : 's'} ago</div>
-        <div><b>Buy point:</b> â‚¹${lb.buyPt.toFixed(2)}</div>
-        <div><b>Volume confirmed:</b> ${lb.vol ? 'âœ“ Yes' : 'âœ— No'}</div>
+        <div><b>Buy point:</b> ₹${lb.buyPt.toFixed(2)}</div>
+        <div><b>Volume confirmed:</b> ${lb.vol ? '✓ Yes' : '✗ No'}</div>
       </div>`;
     }
     const inst = baseInfo.institutional;
@@ -2085,7 +2085,7 @@
           ${instBadge('RS Line 52W High', inst.rsLineNewHigh.ok, inst.rsLineNewHigh.available, inst.rsLineNewHigh.ratio ? inst.rsLineNewHigh.ratio.toFixed(3) : '')}
           ${instBadge('Base Stage 1/2', inst.baseStage.ok, inst.baseStage.count > 0, '#' + inst.baseStage.count)}
           ${instBadge('ADL 6M High', inst.adlNewHigh6m.ok, true, '')}
-          ${instBadge('Liquidity â‚¹5Cr+', inst.liquidity.ok, true, 'â‚¹' + (inst.liquidity.avgTurnover20 / 1e7).toFixed(1) + 'Cr')}
+          ${instBadge('Liquidity ₹5Cr+', inst.liquidity.ok, true, '₹' + (inst.liquidity.avgTurnover20 / 1e7).toFixed(1) + 'Cr')}
           ${instBadge('Market Regime', inst.marketRegime.ok, inst.marketRegime.available, inst.marketRegime.distDays != null ? 'DD:' + inst.marketRegime.distDays : '')}
           ${delBadge}
           ${bulkBadge}
@@ -2119,12 +2119,12 @@
     document.dispatchEvent(new Event('stock-loading'));
     document.dispatchEvent(new Event('setup-clear'));
     metricsGrid.innerHTML = '';
-    setStatus('Fetching dataâ€¦', '');
+    setStatus('Fetching data…', '');
     const candidates = (q.includes('.') || q.startsWith('^')) ? [q] : [q + '.NS', q + '.BO'];
     let lastErr = null;
     for (const sym of candidates) {
       try {
-        setStatus('Fetching ' + sym + ' from Yahoo Financeâ€¦', '');
+        setStatus('Fetching ' + sym + ' from Yahoo Finance…', '');
         const { rows, proxy, host, meta } = await loadDaily(sym);
         const res = analyze(rows);
         applyAnalysis(res);
@@ -2167,8 +2167,8 @@
         popupCache.rsRatio = totalMarketRows ? rsLine.ratios : null;
         popupCache.rsMax52 = totalMarketRows ? rsLine.max52 : null;
         const rating = savedRSRating(chartSymbol, rows);
-        document.getElementById('chartRSRating').textContent = 'RS Rating ' + (rating ?? 'â€”');
-        document.getElementById('ovRS').title = totalMarketRows ? 'Nifty Total Market Â· normalized to 100' : 'Benchmark unavailable. Check Worker deployment.';
+        document.getElementById('chartRSRating').textContent = 'RS Rating ' + (rating ?? '—');
+        document.getElementById('ovRS').title = totalMarketRows ? 'Nifty Total Market · normalized to 100' : 'Benchmark unavailable. Check Worker deployment.';
         lastBaseInfo = detectBase(rows, benchmarkCloses, benchmarkRows);
         lastPatterns = window.NSEPatterns.analyzePatterns(rows, lastBaseInfo);
         document.dispatchEvent(new CustomEvent('stock-analyzed', {detail:{symbol:sym, name:meta?.longName || meta?.shortName || ''}}));
@@ -2179,8 +2179,8 @@
         renderChart();
         renderVCPInfo(lastBaseInfo);
         renderPatternInfo(lastPatterns);
-        setStatus('âœ… Loaded ' + sym + ' via ' + proxy + ' @ ' + host.split('.')[0] +
-                  ' Â· ' + rows.length + ' bars Â· chart, base & institutional filters updated.', 'ok');
+        setStatus('✅ Loaded ' + sym + ' via ' + proxy + ' @ ' + host.split('.')[0] +
+                  ' · ' + rows.length + ' bars · chart, base & institutional filters updated.', 'ok');
         searchBtn.disabled = false;
         return;
       } catch (e) { lastErr = e; }
@@ -2188,7 +2188,7 @@
     let msg = 'âŒ Could not load "' + q + '". ';
     if (lastErr) msg += lastErr.message + '. ';
     msg += CUSTOM_PROXY
-      ? 'Check your Cloudflare Worker returns {"ok":true} at /?health=1 â€” see the help box above.'
+      ? 'Check your Cloudflare Worker returns {"ok":true} at /?health=1 — see the help box above.'
       : 'Public CORS proxies are rate-limited. Set up the Cloudflare Worker and set CUSTOM_PROXY.';
     setStatus(msg, 'error');
     searchBtn.disabled = false;
@@ -2232,7 +2232,7 @@
   function renderDropdown(items) {
     dropdownItems = items; activeIndex = -1;
     if (!items.length) symbolDropdown.innerHTML =
-      '<div class="symbol-item no-results">No NSE/BSE stocks match â€” try a shorter or different query</div>';
+      '<div class="symbol-item no-results">No NSE/BSE stocks match — try a shorter or different query</div>';
     else symbolDropdown.innerHTML = items.map((x, i) =>
       '<div class="symbol-item" data-index="' + i + '">' +
         '<div><div class="sym">' + escapeHtml(x.base) + '</div>' +
@@ -2267,7 +2267,7 @@
       try { renderDropdown(await fetchSuggestions(q)); }
       catch (e) {
         if (e.name !== 'AbortError') {
-          symbolDropdown.innerHTML = '<div class="symbol-item no-results">Search unavailable â€” type the full symbol and press Analyze</div>';
+          symbolDropdown.innerHTML = '<div class="symbol-item no-results">Search unavailable — type the full symbol and press Analyze</div>';
           symbolDropdown.classList.add('open');
         }
       }
@@ -2338,7 +2338,7 @@
     document.getElementById('maxScore').textContent = total;
     document.getElementById('percentDisplay').textContent = basicPercent + '%';
     const tag = document.getElementById('decisionTag');
-    if (basicPercent >= 70) { tag.textContent = 'âœ… TAKE LONG POSITION'; tag.className = 'decision-tag positive'; }
+    if (basicPercent >= 70) { tag.textContent = '✅ TAKE LONG POSITION'; tag.className = 'decision-tag positive'; }
     else if (basicPercent >= 40) { tag.textContent = 'âš ï¸ CAUTION / AVOID'; tag.className = 'decision-tag moderate'; }
     else { tag.textContent = 'âŒ NO ENTRY'; tag.className = 'decision-tag negative'; }
     document.getElementById('weightedScore').textContent = weighted + '%';
