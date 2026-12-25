@@ -184,7 +184,7 @@
   #chartPopup .pp-badge.hvy { background:#2962FF; color:#fff; }
   #chartPopup .pp-badge.hvq { background:#00B0FF; color:#fff; }
 </style>
-<link rel="stylesheet" href="dashboard.css?v=7" />
+<link rel="stylesheet" href="dashboard.css?v=8" />
 </head>
 <body>
 <div class="container" id="app">
@@ -381,7 +381,7 @@
   </div>
 
   <div id="tab-chart" class="tab-content">
-    <h3 style="margin-bottom:16px;color:#102a4b;"><i class="fas fa-chart-area" style="color:#1a6ed8;"></i> 5-Year Price Chart with Indicators</h3>
+    <h3 style="color:#102a4b;"><i class="fas fa-chart-area" style="color:#1a6ed8;"></i> 5-Year Price Chart with Indicators</h3>
 
     <div class="chart-controls">
       <button id="openFundamentals" class="tf-btn" type="button" aria-haspopup="dialog">Fundamentals</button>
@@ -405,10 +405,17 @@
       <button class="tf-btn" data-type="ohlc">OHLC Bar</button>
       <button class="tf-btn" data-type="candle">Candles</button>
       <button class="tf-btn" data-type="line">Line</button>
+      <span class="tf-label" style="margin-left:10px;">Sub-indicator:</span>
+      <select id="subIndicator" class="sub-select">
+        <option value="none">None</option>
+        <option value="rsi">RSI (14)</option>
+        <option value="mfi">MFI (14)</option>
+        <option value="macd">MACD (12,26,9)</option>
+      </select>
     </div>
 
     <div class="chart-controls">
-      <span class="tf-label">Overlays:</span>
+      <span class="tf-label">Chart overlays:</span>
       <label class="ov-toggle"><input type="checkbox" id="ovEMA10" checked><span class="swatch" style="background:#00bcd4;"></span> EMA 10</label>
       <label class="ov-toggle"><input type="checkbox" id="ovEMA20" checked><span class="swatch" style="background:#e91e63;"></span> EMA 20</label>
       <label class="ov-toggle"><input type="checkbox" id="ovEMA50" checked><span class="swatch" style="background:#2962ff;"></span> EMA 50</label>
@@ -421,16 +428,6 @@
       <label class="ov-toggle"><input type="checkbox" id="ovCross" checked> EMA Cross markers</label>
       <label class="ov-toggle"><input type="checkbox" id="ovVCP" checked>📦 Base / Pivot</label>
       <label class="ov-toggle"><input type="checkbox" id="ovPattern" checked> VCP pivot</label>
-    </div>
-
-    <div class="chart-controls">
-      <span class="tf-label">Sub-indicator:</span>
-      <select id="subIndicator" class="sub-select">
-        <option value="none">None</option>
-        <option value="rsi">RSI (14)</option>
-        <option value="mfi">MFI (14)</option>
-        <option value="macd">MACD (12,26,9)</option>
-      </select>
     </div>
 
     <div class="chart-wrap" id="mainChartWrap">
