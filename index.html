@@ -1631,12 +1631,12 @@
       volumeSeries.setData([]); volMaSeries.setData([]); volumeSeries.setMarkers([]);
     }
     updateVolLegend(volM, cutoff);
-    const emaCross = document.getElementById('ovCross').checked ? buildEmaCrossMarkerSets(cutoff) : { price: [], ema10: [], ema20: [], ema50: [] };
+    const emaCross = document.getElementById('ovCross').checked ? buildEmaCrossMarkerSets(cutoff) : { price: [] };
     priceSeries.setMarkers(buildAllMarkers(cutoff, emaCross.price));
-    // Also mark the exact cross point on the fast EMA line (BC=bullish cross, DC=bearish cross).
-    if (ema10Series) ema10Series.setMarkers(document.getElementById('ovEMA10').checked ? emaCross.ema10 : []);
-    if (ema20Series) ema20Series.setMarkers(document.getElementById('ovEMA20').checked ? emaCross.ema20 : []);
-    if (ema50Series) ema50Series.setMarkers(document.getElementById('ovEMA50').checked ? emaCross.ema50 : []);
+    // Keep EMA lines clean (no cross markers on EMA lines).
+    if (ema10Series) ema10Series.setMarkers([]);
+    if (ema20Series) ema20Series.setMarkers([]);
+    if (ema50Series) ema50Series.setMarkers([]);
     const vcpToggle = document.getElementById('ovVCP');
     if (vcpToggle && vcpToggle.checked && lastBaseInfo) drawVCP(lastBaseInfo, cutoff);
     else clearVCP();
