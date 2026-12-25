@@ -418,7 +418,7 @@
       <label class="ov-toggle"><input type="checkbox" id="ovRS"><span class="swatch" style="background:#9c27b0;"></span> RS vs Total Market</label>
       <label class="ov-toggle"><input type="checkbox" id="ovATR"><span class="swatch" style="background:#ff9800;"></span> ATR Bands</label>
       <label class="ov-toggle"><input type="checkbox" id="ovVol" checked>📊 Volume (HVE/HVY/HVQ)</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovCross">🎯 Cross Markers</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovCross" checked> EMA Cross markers</label>
       <label class="ov-toggle"><input type="checkbox" id="ovVCP" checked>📦 Base / Pivot</label>
       <label class="ov-toggle"><input type="checkbox" id="ovPattern" checked> VCP pivot</label>
     </div>
@@ -1389,17 +1389,43 @@
     }
     return out.slice(-80);
   }
+  // EMA cross markers matching the scan-table EMA Cross column:
+  // latest cross only per pair within the same lookbacks (10/20=60, 20/50=120, 50/200=300).
+  // Uses existing EMA series (no extra network/calculation beyond a small scan).
   function buildCrossMarkers(cutoff) {
+    const PAIRS = [
+      { fast: 'ema10', slow: 'ema20', lookback: 60, label: '10/20',
+        up: '#0b6e4f', down: '#b71c1c' },
+      { fast: 'ema20', slow: 'ema50', lookback: 120, label: '20/50',
+        up: '#1b5e20', down: '#8b0000' },
+      { fast: 'ema50', slow: 'ema200', lookback: 300, label: '50/200',
+        up: '#0d47a1', down: '#7f1d1d' }
+    ];
     const markers = [];
-    for (let i = 1; i < viewRows.length; i++) {
-      const r = viewRows[i];
-      if (r.t < cutoff) continue;
-      const e10 = viewSeries.ema10[i], e20 = viewSeries.ema20[i];
-      const p10 = viewSeries.ema10[i - 1], p20 = viewSeries.ema20[i - 1];
-      if (e10 == null || e20 == null || p10 == null || p20 == null) continue;
-      const time = Math.floor(r.t / 1000);
-      if (e10 > e20 && p10 <= p20) markers.push({ time, position: 'belowBar', color: '#26a69a', shape: 'arrowUp', text: 'GC' });
-      else if (e10 < e20 && p10 >= p20) markers.push({ time, position: 'aboveBar', color: '#ef5350', shape: 'arrowDown', text: 'DC' });
+    for (const pair of PAIRS) {
+      const fastArr = viewSeries?.[pair.fast], slowArr = viewSeries?.[pair.slow];
+      if (!fastArr || !slowArr) continue;
+      const last = viewRows.length - 1;
+      let crossIdx = -1, dir = null;
+      for (let i = last; i >= 1; i--) {
+        const curF = fastArr[i], curS = slowArr[i], prevF = fastArr[i - 1], prevS = slowArr[i - 1];
+        if (curF == null || curS == null || prevF == null || prevS == null) break;
+        const cur = curF - curS, prev = prevF - prevS;
+        if (prev <= 0 && cur > 0) { crossIdx = i; dir = 'up'; break; }
+        if (prev >= 0 && cur < 0) { crossIdx = i; dir = 'down'; break; }
+      }
+      if (crossIdx < 0 || dir == null) continue;
+      const age = last - crossIdx;
+      if (age > pair.lookback) continue;
+      const r = viewRows[crossIdx];
+      if (!r || r.t < cutoff) continue;
+      markers.push({
+        time: Math.floor(r.t / 1000),
+        position: dir === 'up' ? 'belowBar' : 'aboveBar',
+        color: dir === 'up' ? pair.up : pair.down,
+        shape: dir === 'up' ? 'arrowUp' : 'arrowDown',
+        text: pair.label + (dir === 'up' ? '↑' : '↓')
+      });
     }
     return markers;
   }
