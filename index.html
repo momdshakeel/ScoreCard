@@ -489,6 +489,59 @@
     <a id="fundScreenerLink" class="dash-button" target="_blank" rel="noopener noreferrer">Open on Screener ↗</a>
   </dialog>
 
+  <dialog id="mfModal" class="fund-dialog mf-dialog" aria-labelledby="mfDialogTitle">
+    <div class="fund-dialog-head">
+      <div>
+        <p class="setup-eyebrow">Mutual fund holdings</p>
+        <h3 id="mfDialogTitle" class="analytics-title">MF holdings by AMC</h3>
+      </div>
+      <button id="closeMfModal" class="dash-button" type="button" aria-label="Close MF details">&times;</button>
+    </div>
+    <div id="mfModalSummary" class="mf-modal-summary"></div>
+    <div class="mf-modal-toolbar">
+      <label>Filter
+        <select id="mfModalFilter">
+          <option value="all">All AMCs</option>
+          <option value="increased">Increased (3M)</option>
+          <option value="new">New vs 3M ago</option>
+          <option value="reduced">Reduced (3M)</option>
+          <option value="exited">Exited (M1 = 0)</option>
+        </select>
+      </label>
+      <label>Search AMC
+        <input id="mfModalSearch" type="search" placeholder="AMC name" />
+      </label>
+      <label>Sort
+        <select id="mfModalSort">
+          <option value="m1desc">Latest holding (high to low)</option>
+          <option value="d3desc">3M change % (high to low)</option>
+          <option value="d3asc">3M change % (low to high)</option>
+          <option value="delta3desc">3M quantity change (high to low)</option>
+          <option value="amc">AMC name</option>
+        </select>
+      </label>
+    </div>
+    <p id="mfModalStatus" class="fund-status" role="status"></p>
+    <div class="fund-table-wrap mf-modal-table-wrap">
+      <table class="mf-modal-table">
+        <thead>
+          <tr>
+            <th>AMC</th>
+            <th>Schemes</th>
+            <th id="mfColM3">M3</th>
+            <th id="mfColM2">M2</th>
+            <th id="mfColM1">M1 (latest)</th>
+            <th>1M change</th>
+            <th>3M change</th>
+            <th>3M delta (shares)</th>
+          </tr>
+        </thead>
+        <tbody id="mfModalBody"></tbody>
+      </table>
+    </div>
+    <p class="scan-note mf-modal-note">Quantities are aggregated reported share counts across schemes for this stock. They are unadjusted for splits/bonus/corporate actions. "New" means no holding 3 months ago.</p>
+  </dialog>
+
   <div id="tab-scan" class="tab-content">
     <h3 style="margin-bottom:16px;color:#102a4b;"><i class="fas fa-magnifying-glass-chart" style="color:#1a6ed8;"></i> NSE Total Market Scanner (~750 stocks)</h3>
     <div class="dash-stats" id="dashStats" aria-live="polite"></div>
@@ -513,6 +566,10 @@
     <p id="scanTiming" class="scan-note"></p>
     <p class="scan-note" data-delivery-status></p>
     <p class="scan-note" id="mfStatus" aria-live="polite">Loading monthly MF holdings…</p>
+    <details class="scan-note" id="mfSourceDetails" hidden>
+      <summary>MF disclosure months by AMC</summary>
+      <ul id="mfSourceList"></ul>
+    </details>
     <div class="dash-filters">
       <label>Search results <input id="resultSearch" type="search" placeholder="Symbol" /></label>
       <label>Base <select id="baseFilter"><option value="">All</option><option>Breakout</option><option>Base</option><option>Weak BO</option><option>—</option></select></label>

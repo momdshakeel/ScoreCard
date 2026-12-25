@@ -291,6 +291,48 @@ def pct_change(current, before):
     return round((current - before) / before * 100, 2) if before else None
 
 
+def build_amc_holdings(rows, detail):
+    """Per-symbol per-AMC monthly holding totals from the detail gz."""
+    if not isinstance(detail, dict):
+        raise ValueError("Detail file must be an object keyed by symbol")
+    out = {}
+    for raw in rows:
+        symbol = str(raw.get("Symbol", "")).strip()
+        if not SYMBOL_RE.fullmatch(symbol) or symbol not in detail:
+            continue
+        entry = detail[symbol]
+        record = entry.get("detail") if isinstance(entry.get("detail"), dict) else entry
+        funds = record.get("funds") if isinstance(record, dict) else None
+        if not isinstance(funds, list):
+            continue
+        amcs = {}
+        for fund in funds:
+            if not isinstance(fund, list) or len(fund) != FUND_COLUMNS:
+                continue
+            name = str(fund[0]).strip()
+            if not name:
+                continue
+            amc = amc_name(name)
+            m1 = detail_qty(fund[3], symbol, name)
+            m2 = detail_qty(fund[6], symbol, name)
+            m3 = detail_qty(fund[8], symbol, name)
+            rec = amcs.setdefault(amc, {"amc": amc, "m1": 0, "m2": 0, "m3": 0, "schemes": 0})
+            rec["m1"] += m1
+            rec["m2"] += m2
+            rec["m3"] += m3
+            rec["schemes"] += 1
+        rows_out = []
+        for rec in amcs.values():
+            m1, m2, m3 = rec["m1"], rec["m2"], rec["m3"]
+            rec["d1"] = round((m1 - m2) / m2 * 100, 2) if m2 > 0 else (100.0 if m1 > 0 else None)
+            rec["d3"] = round((m1 - m3) / m3 * 100, 2) if m3 > 0 else (100.0 if m1 > 0 else None)
+            rec["delta3m"] = m1 - m3
+            rows_out.append(rec)
+        rows_out.sort(key=lambda x: (-x["m1"], -(x["m3"] or 0), x["amc"]))
+        out[symbol] = rows_out
+    return out
+
+
 def build_snapshot(rows, detail, universe_size=None):
     if not isinstance(detail, dict):
         raise ValueError("Detail file must be an object keyed by symbol")
@@ -412,6 +454,13 @@ def main(argv=None):
                              f"{snapshot['asOf']}; use --force to override")
     write_json(args.out_dir / "mf_holdings.json", snapshot)
     write_json(args.out_dir / "mf_holdings_v2.json", snapshot)
+    amc_holdings = {
+        "version": 1,
+        "asOf": snapshot["asOf"],
+        "months": [snapshot["asOf"], shift_month(snapshot["asOf"], -1), snapshot["baseline3m"]],
+        "stocks": build_amc_holdings(rows, detail),
+    }
+    write_json(args.out_dir / "mf_amc_holdings.json", amc_holdings)
     scored = sum(1 for row in snapshot["stocks"].values()
                  if isinstance(row["accumulation"]["score"], (int, float)))
     statuses = {}
@@ -420,7 +469,7 @@ def main(argv=None):
         statuses[status] = statuses.get(status, 0) + 1
     print(f"Published {snapshot['asOf']}: {len(snapshot['stocks'])} stocks, "
           f"{len(snapshot['sourceMonths'])} AMCs, {snapshot['schemesCompared']} schemes, "
-          f"{scored} scored signals")
+          f"{scored} scored signals, {len(amc_holdings['stocks'])} AMC-detail stocks")
     print("Statuses: " + ", ".join(f"{name}={count}" for name, count in sorted(statuses.items())))
 
 

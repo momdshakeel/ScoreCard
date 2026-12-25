@@ -168,10 +168,11 @@
       const mf = window.NSEMF.get(r.symbol);
       const mfTone = !mf ? '' : mf.delta3m > 0 ? 'good' : mf.delta3m < 0 ? 'bad' : '';
       const mfCell = `<span class="badge ${mfTone}" title="Reported share quantity change over 3 months; unadjusted for corporate actions">${window.NSEMF.label(mf)}</span>`;
-      const signal = mf?.accumulation;
+            const signal = mf?.accumulation;
       const signalTone = signal?.status === 'Broad accumulation' ? 'good' : signal?.status === 'Distribution' ? 'bad' : '';
-      const signalCell = signal ? `<span class="pattern-cell" title="${signal.status} · ${signal.participatingSchemes} schemes · ${signal.participatingAmcs} AMCs · ${signal.flaggedSchemes} large jumps excluded"><b>${window.NSEMF.signalLabel(mf)}</b><small class="pattern-tag ${signalTone === 'good' ? 'pass' : signalTone === 'bad' ? 'fail' : 'na'}">${signal.status}</small></span>` : '—';
-      return `<tr data-sym="${r.symbol}" class="${window.ScanDashboard.selected === r.symbol ? 'selected-result' : ''}">
+      const signalInner = signal ? `<span class="pattern-cell" title="${signal.status} - ${signal.participatingSchemes} schemes - ${signal.participatingAmcs} AMCs - ${signal.flaggedSchemes} large jumps excluded"><b>${window.NSEMF.signalLabel(mf)}</b><small class="pattern-tag ${signalTone === 'good' ? 'pass' : signalTone === 'bad' ? 'fail' : 'na'}">${signal.status}</small></span>` : '<span class="muted-dash">—</span>';
+      const signalCell = `<button type="button" class="mf-signal-btn" data-mf-symbol="${r.symbol}" aria-label="View MF holdings for ${r.symbol}">${signalInner}</button>`;
+      return `<tr data-sym="${r.symbol}" class="${window.ScanDashboard.selected === r.symbol ? 'selected-result' : ''}">`
         <td><button class="star-btn" type="button" aria-label="Toggle watchlist for ${r.symbol}" aria-pressed="${window.ScanDashboard.isWatched(r.symbol)}">${window.ScanDashboard.isWatched(r.symbol) ? '★' : '☆'}</button></td>
         <td class="sym"><button class="symbol-link" type="button" aria-label="Open chart for ${r.symbol}">${r.symbol}</button></td>
         <td>₹${r.price != null ? r.price.toFixed(2) : "—"}</td>
@@ -209,7 +210,8 @@
       tr.querySelector('.symbol-link').addEventListener('click', e => {
         e.stopPropagation(); window.ScanDashboard.openAnalysis(tr.dataset.sym);
       });
-      tr.addEventListener("click", () => {
+      tr.addEventListener("click", (e) => {
+        if (e.target.closest('.mf-signal-btn')) return;
         window.ScanDashboard.select(tr.dataset.sym, results); renderTable();
       });
     });
@@ -431,9 +433,163 @@
       });
     });
 
+    initMfModal();
     updateSortIndicators();
     loadSaved();
     renderTable();
+  }
+
+  // --- MF holdings modal (AMC-level drilldown) ---
+  let mfModalSymbol = '';
+  function fmtQty(n) { return Number.isFinite(n) ? Math.round(n).toLocaleString('en-IN') : '-'; }
+  function fmtPct(n) {
+    if (!Number.isFinite(n)) return '-';
+    return (n > 0 ? '+' : '') + n.toFixed(2) + '%';
+  }
+  function fmtDelta(n) {
+    if (!Number.isFinite(n)) return '-';
+    return (n > 0 ? '+' : '') + Math.round(n).toLocaleString('en-IN');
+  }
+  function pctTone(n) { return (!Number.isFinite(n) || n === 0) ? 'muted' : (n > 0 ? 'pos' : 'neg'); }
+  function amcRowMatches(row, filter) {
+    if (!filter || filter === 'all') return true;
+    if (filter === 'increased') return Number.isFinite(row.delta3m) && row.delta3m > 0 && row.m3 > 0;
+    if (filter === 'new') return row.m3 === 0 && row.m1 > 0;
+    if (filter === 'reduced') return Number.isFinite(row.delta3m) && row.delta3m < 0 && row.m1 > 0;
+    if (filter === 'exited') return row.m3 > 0 && row.m1 === 0;
+    return true;
+  }
+  function sortAmcRows(rows, mode) {
+    const list = rows.slice();
+    const byM1 = (a,b) => (b.m1-a.m1) || ((b.m3||0)-(a.m3||0)) || a.amc.localeCompare(b.amc);
+    if (mode === 'amc') return list.sort((a,b) => a.amc.localeCompare(b.amc) || byM1(a,b));
+    if (mode === 'd3desc') return list.sort((a,b) => (((b.d3 == null ? -Infinity : b.d3) - (a.d3 == null ? -Infinity : a.d3)) || byM1(a,b)));
+    if (mode === 'd3asc') return list.sort((a,b) => (((a.d3 == null ? Infinity : a.d3) - (b.d3 == null ? Infinity : b.d3)) || byM1(a,b)));
+    if (mode === 'delta3desc') return list.sort((a,b) => (((b.delta3m == null ? -Infinity : b.delta3m) - (a.delta3m == null ? -Infinity : a.delta3m)) || byM1(a,b)));
+    return list.sort(byM1);
+  }
+  function renderMfModal() {
+    const body = $("mfModalBody");
+    const status = $("mfModalStatus");
+    const summary = $("mfModalSummary");
+    if (!body || !mfModalSymbol) return;
+    const sym = mfModalSymbol;
+    const row = window.NSEMF.get(sym);
+    const signal = row && row.accumulation;
+    const months = window.NSEMF.getAmcMonths();
+    const m1 = months[0] ? window.NSEMF.monthLabel(months[0]) : 'Latest';
+    const m2 = months[1] ? window.NSEMF.monthLabel(months[1]) : 'Prev month';
+    const m3 = months[2] ? window.NSEMF.monthLabel(months[2]) : '3M ago';
+    $("mfColM1").textContent = m1;
+    $("mfColM2").textContent = m2;
+    $("mfColM3").textContent = m3;
+
+    const tone = !signal ? 'na' : signal.status === 'Broad accumulation' ? 'good' : signal.status === 'Distribution' ? 'bad' : 'mid';
+    const sigLabel = window.NSEMF.signalLabel(row);
+    const sigStatus = signal ? signal.status : 'No MF data';
+    summary.innerHTML =
+      '<div class="mf-summary-main">' +
+        '<div class="mf-summary-symbol">' + sym + '</div>' +
+        '<div class="mf-summary-signal ' + tone + '"><strong>' + sigLabel + '</strong><span>' + sigStatus + '</span></div>' +
+      '</div>' +
+      '<div class="mf-summary-stats">' +
+        '<div><span>Latest total</span><strong>' + fmtQty(row && row.currentQty) + '</strong></div>' +
+        '<div><span>3M ago total</span><strong>' + fmtQty(row && row.baseline3mQty) + '</strong></div>' +
+        '<div><span>1M change</span><strong class="' + pctTone(row && row.change1mPct) + '">' + fmtPct(row && row.change1mPct) + '</strong></div>' +
+        '<div><span>3M change</span><strong class="' + pctTone(row && row.change3mPct) + '">' + fmtPct(row && row.change3mPct) + '</strong></div>' +
+        '<div><span>AMCs / schemes</span><strong>' + (signal ? signal.participatingAmcs + ' / ' + signal.participatingSchemes : '-') + '</strong></div>' +
+        '<div><span>Increased / Decreased</span><strong>' + (row ? (row.increased3m + ' / ' + row.decreased3m) : '-') + '</strong></div>' +
+      '</div>';
+
+    const all = window.NSEMF.getAmcRows(sym);
+    if (!all) {
+      body.innerHTML = '<tr><td colspan="8" class="mf-empty">AMC-level detail is not loaded yet. Try again in a moment.</td></tr>';
+      status.textContent = 'Loading AMC-level holdings detail...';
+      window.NSEMF.loadAmcHoldings().then(function () { if (mfModalSymbol === sym) renderMfModal(); }).catch(function () {
+        if (mfModalSymbol !== sym) return;
+        body.innerHTML = '<tr><td colspan="8" class="mf-empty">Could not load AMC-level detail (mf_amc_holdings.json).</td></tr>';
+        status.textContent = 'AMC detail unavailable.';
+      });
+      return;
+    }
+
+    const filter = ($("mfModalFilter") && $("mfModalFilter").value) || 'all';
+    const q = (($("mfModalSearch") && $("mfModalSearch").value) || '').trim().toLowerCase();
+    const sortMode = ($("mfModalSort") && $("mfModalSort").value) || 'm1desc';
+    let list = all.filter(function (r) { return amcRowMatches(r, filter); });
+    if (q) list = list.filter(function (r) { return (r.amc || '').toLowerCase().indexOf(q) !== -1; });
+    list = sortAmcRows(list, sortMode);
+
+    const holdingCount = all.filter(function (r) { return r.m1 > 0; }).length;
+    status.textContent = list.length + ' AMC(s) shown of ' + all.length + ' holding this stock (' + holdingCount + ' currently holding).';
+
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="8" class="mf-empty">No AMCs match this filter.</td></tr>';
+      return;
+    }
+    body.innerHTML = list.map(function (r) {
+      const tag = r.m3 === 0 && r.m1 > 0 ? '<span class="mf-tag new">New</span>'
+        : (r.m3 > 0 && r.m1 === 0 ? '<span class="mf-tag exit">Exit</span>' : '');
+      return '<tr>' +
+        '<td class="mf-amc">' + r.amc + ' ' + tag + '</td>' +
+        '<td class="num">' + r.schemes + '</td>' +
+        '<td class="num">' + fmtQty(r.m3) + '</td>' +
+        '<td class="num">' + fmtQty(r.m2) + '</td>' +
+        '<td class="num strong">' + fmtQty(r.m1) + '</td>' +
+        '<td class="num ' + pctTone(r.d1) + '">' + fmtPct(r.d1) + '</td>' +
+        '<td class="num ' + pctTone(r.d3) + '">' + fmtPct(r.d3) + '</td>' +
+        '<td class="num ' + pctTone(r.delta3m) + '">' + fmtDelta(r.delta3m) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function openMfModal(symbol) {
+    const modal = $("mfModal");
+    if (!modal) return;
+    mfModalSymbol = symbol;
+    $("mfDialogTitle").textContent = 'MF holdings by AMC - ' + symbol;
+    const search = $("mfModalSearch"); if (search) search.value = '';
+    const filter = $("mfModalFilter"); if (filter) filter.value = 'all';
+    const sort = $("mfModalSort"); if (sort) sort.value = 'm1desc';
+    renderMfModal();
+    if (typeof modal.showModal === 'function') { if (!modal.open) modal.showModal(); }
+    else { modal.setAttribute('open', ''); }
+  }
+
+  function initMfModal() {
+    const modal = $("mfModal");
+    if (!modal) return;
+    const closeBtn = $("closeMfModal");
+    if (closeBtn) closeBtn.addEventListener('click', function () { modal.close(); });
+    modal.addEventListener('click', function (e) {
+      if (e.target !== modal) return;
+      const r = modal.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) modal.close();
+    });
+    ['mfModalFilter','mfModalSort'].forEach(function (id) { const el = $(id); if (el) el.addEventListener('change', renderMfModal); });
+    const search = $("mfModalSearch");
+    if (search) search.addEventListener('input', renderMfModal);
+
+    // Event delegation on scan table body for MF signal click
+    if (tbody) {
+      tbody.addEventListener('click', function (e) {
+        const btn = e.target.closest('.mf-signal-btn');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const sym = btn.getAttribute('data-mf-symbol');
+        if (sym) openMfModal(sym);
+      });
+      tbody.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const btn = e.target.closest('.mf-signal-btn');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const sym = btn.getAttribute('data-mf-symbol');
+        if (sym) openMfModal(sym);
+      });
+    }
   }
 
   if (document.readyState === "loading") {
