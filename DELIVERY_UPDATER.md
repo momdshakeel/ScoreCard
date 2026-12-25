@@ -8,11 +8,16 @@ report's embedded trade date, keeps EQ-series delivery rows, and stores the
 largest disclosed bulk transaction per symbol for the latest bulk date.
 Delivery and bulk dates can differ. The file records both dates.
 
-The updater searches backward up to 14 calendar days using India time.
-It refuses delivery reports older than 7 days, suspiciously small reports,
-and regressions to an older date. A failed delivery fetch leaves the existing
-JSON untouched. A failed bulk fetch preserves the previous tape and marks
-bulk data unavailable. Writes use a temporary file and rename.
+The updater searches backward up to 14 calendar days using India time and
+tries both NSE MTO archive hosts. It refuses delivery reports older than 7 days,
+suspiciously small reports, and regressions to an older date. A failed delivery
+fetch leaves the existing JSON untouched. A failed bulk fetch preserves the
+previous tape and marks bulk data unavailable. Writes use a temporary file and rename.
+
+Downloads use `curl` with browser-like headers, a cookie jar and retries, with
+Node's `fetch` as a fallback. NSE's CDN frequently resets Node's built-in TLS
+connections from GitHub-hosted runners; `curl` uses OpenSSL and proxy settings,
+which are usually accepted. A missing `curl` falls back to `fetch` automatically.
 
 The page displays the loaded delivery trade date and warns after 4 calendar
 days. It reloads the deployed JSON every 30 minutes while visible. **Reload

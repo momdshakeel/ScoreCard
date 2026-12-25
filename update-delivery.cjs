@@ -1,11 +1,26 @@
 // Fetch the latest published NSE delivery report and daily bulk-deal tape.
 // Node.js 22+, no third-party dependencies.
 const fs = require('node:fs/promises');
+const os = require('node:os');
 const path = require('node:path');
-const MTO = 'https://nsearchives.nseindia.com/archives/equities/mto/MTO_';
+const {execFile} = require('node:child_process');
+const {promisify} = require('node:util');
+const execFileAsync = promisify(execFile);
+// Both NSE archive hosts serve the same MTO reports; try the primary first.
+const MTO_HOSTS = [
+  'https://nsearchives.nseindia.com/archives/equities/mto/MTO_',
+  'https://archives.nseindia.com/archives/equities/mto/MTO_'
+];
 const BULK = 'https://archives.nseindia.com/content/equities/bulk.csv';
+const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+const HEADERS = {
+  'Accept':'text/csv,text/plain,*/*',
+  'Accept-Language':'en-US,en;q=0.9',
+  'Referer':'https://www.nseindia.com/'
+};
 const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 const DAY = 86400000;
+const curlState = {available:true, jar:path.join(os.tmpdir(),'nse-delivery-cookies-' + process.pid + '.txt'), warmed:false};
 
 function istDate(now = new Date()) {
   return new Date(now.getTime() + 330 * 60000).toISOString().slice(0,10);
@@ -89,31 +104,85 @@ function parseBulk(text, today) {
   }
   return {bulkTradeDate, bulk};
 }
-async function getText(url) {
-  for (let attempt=0;attempt<2;attempt++) {
-    const res = await fetch(url, {signal:AbortSignal.timeout(15000),
-      headers:{'User-Agent':'Mozilla/5.0 NSE-Delivery-Updater/1.0', Accept:'text/csv,text/plain,*/*'}});
-    if ((res.status === 429 || res.status >= 500) && attempt === 0) {
-      await new Promise(r => setTimeout(r, 2000)); continue;
-    }
-    if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
-    return await res.text();
+function httpError(status) {
+  const e = new Error('HTTP ' + status);
+  e.status = status;
+  return e;
+}
+async function warmCurlCookies() {
+  if (curlState.warmed) return;
+  curlState.warmed = true;
+  try {
+    await execFileAsync('curl', ['-sS','-o',process.platform === 'win32' ? 'NUL' : '/dev/null',
+      '--connect-timeout','8','--max-time','12','-A',UA,
+      '-H','Accept: text/html,application/xhtml+xml,*/*',
+      '-c',curlState.jar,'https://www.nseindia.com/'], {maxBuffer:1024*1024});
+  } catch (e) {
+    if (e.code === 'ENOENT') curlState.available = false;
+    // A failed cookie warm-up is not fatal; archive files may still load.
   }
+}
+async function curlFetch(url) {
+  await warmCurlCookies();
+  const marker = '\n__NSE_HTTP_STATUS__:';
+  const args = ['-sS','-L','--max-redirs','3','--compressed','--connect-timeout','8','--max-time','25','-A',UA,
+    '-b',curlState.jar,'-c',curlState.jar];
+  for (const [name, value] of Object.entries(HEADERS)) args.push('-H',name + ': ' + value);
+  args.push('-w',marker + '%{http_code}',url);
+  const {stdout} = await execFileAsync('curl', args, {maxBuffer:32*1024*1024});
+  const at = stdout.lastIndexOf(marker);
+  if (at < 0) throw new Error('Unexpected curl response');
+  const status = Number(stdout.slice(at + marker.length).trim());
+  if (!Number.isFinite(status)) throw new Error('Invalid HTTP status from curl');
+  if (status < 200 || status >= 300) throw httpError(status);
+  return stdout.slice(0, at);
+}
+async function nodeFetch(url) {
+  const res = await fetch(url, {signal:AbortSignal.timeout(20000), headers:{'User-Agent':UA, ...HEADERS}});
+  if (!res.ok) throw httpError(res.status);
+  return await res.text();
+}
+// NSE's Akamai edge often resets Node's undici TLS connection from GitHub runners.
+// Prefer curl (browser-like TLS + cookie jar + proxy support), with fetch as a fallback.
+async function getText(url) {
+  let lastError;
+  for (let attempt=0;attempt<3;attempt++) {
+    try {
+      return curlState.available ? await curlFetch(url) : await nodeFetch(url);
+    } catch (e) {
+      lastError = e;
+      if (e.code === 'ENOENT') { curlState.available = false; }
+      const retryable = e.status === 429 || e.status >= 500 ||
+        e.name === 'TypeError' || e.name === 'TimeoutError' || e.name === 'AbortError' ||
+        e.code === 'ENOENT' || typeof e.code === 'number'; // curl exit status (timeout, reset, DNS)
+      if (retryable && attempt < 2) {
+        await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw lastError || new Error('fetch failed');
 }
 async function latestDelivery(today, fetchText = getText) {
   let lastError;
   for (let offset=0;offset<14;offset++) {
     const date = new Date(Date.parse(today + 'T00:00:00Z') - offset*DAY).toISOString().slice(0,10);
-    try {
-      const report = parseMto(await fetchText(MTO + dateStamp(date) + '.DAT'), date);
-      if (Object.keys(report.delivery).length < 100) throw new Error('Suspiciously small MTO report');
-      return report;
-    } catch (e) {
-      lastError = e;
-      // Missing archive days may return 404 or an HTML error page.
-      // Stop on access denial or network failure instead of bypassing controls.
-      if (e.status === 403 || e.status === 429 || e.name === 'TypeError' || e.name === 'TimeoutError') throw e;
+    const stamp = dateStamp(date);
+    let denied = false;
+    for (const host of MTO_HOSTS) {
+      try {
+        const report = parseMto(await fetchText(host + stamp + '.DAT'), date);
+        if (Object.keys(report.delivery).length < 100) throw new Error('Suspiciously small MTO report');
+        return report;
+      } catch (e) {
+        lastError = e;
+        if (e.status === 403 || e.status === 429) { denied = true; continue; }
+        // Missing archive days may return 404 or an HTML error page; network/TLS
+        // failures may be transient, so keep trying recent days and the mirror host.
+      }
     }
+    if (denied) throw lastError;
   }
   throw new Error('No valid delivery report in 14 days: ' + (lastError?.message || 'unknown error'));
 }
@@ -155,5 +224,5 @@ if (require.main === module) {
   update({dryRun:process.argv.includes('--dry-run')}).then(result => {
     console.log(JSON.stringify(result,null,2));
     if (result.warning) console.warn(result.warning);
-  }).catch(e => { console.error('Delivery update failed:',e.message); process.exitCode = 1; });
+  }).catch(e => { console.error('Delivery update failed:', e.message, e.cause ? ('| cause: ' + e.cause.code + ' ' + e.cause.message) : ''); process.exitCode = 1; });
 }
