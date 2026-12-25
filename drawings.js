@@ -9,7 +9,7 @@
   const MAX_CONTEXTS = 100;
   const MAX_HISTORY = 60;
   const COLORS = ['#26a69a', '#ef5350', '#ffb300', '#2962ff'];
-  const TOOLS = ['select', 'trend', 'horizontal', 'priceRange', 'dateRange', 'arrow', 'text', 'priceLabel'];
+  const TOOLS = ['select', 'trend', 'horizontal', 'pctMove', 'dateRange', 'arrow', 'text', 'priceLabel'];
 
   function loadStore() {
     try {
@@ -165,6 +165,52 @@
       state.ctx.stroke();
     }
 
+    function pctInfo(it) {
+      const a = it.points?.[0], b = it.points?.[1];
+      if (!a || !b || !Number.isFinite(a.p) || !Number.isFinite(b.p) || a.p <= 0) return null;
+      const pct = (b.p / a.p - 1) * 100;
+      const delta = b.p - a.p;
+      const days = Math.round(Math.abs((b.t - a.t) / 86400));
+      return {
+        pct,
+        head: (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%',
+        sub: a.p.toFixed(2) + ' → ' + b.p.toFixed(2) + ' (' + (delta >= 0 ? '+' : '−') + Math.abs(delta).toFixed(2) + ')' + (days ? ' · ' + days + 'd' : '')
+      };
+    }
+    function pctBadgeRect(a, b, info) {
+      const c = state.ctx, { clipW, clipH } = plotBounds();
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      c.save();
+      c.font = '700 13px Inter, system-ui, sans-serif';
+      const w1 = c.measureText(info.head).width;
+      c.font = '500 10px Inter, system-ui, sans-serif';
+      const w2 = c.measureText(info.sub).width;
+      c.restore();
+      const w = Math.min(270, Math.ceil(Math.max(w1, w2)) + 16), h = 34;
+      return {
+        x: clamp(mx - w / 2, 4, Math.max(4, clipW - w - 4)),
+        y: clamp(my - h - 10, 4, Math.max(4, clipH - h - 4)),
+        w, h
+      };
+    }
+    function drawPctBadge(r, info, color) {
+      const c = state.ctx, dark = document.documentElement.dataset.theme === 'dark';
+      c.save();
+      c.globalAlpha = 0.96;
+      c.fillStyle = dark ? '#1d2c40' : '#ffffff';
+      c.fillRect(r.x, r.y, r.w, r.h);
+      c.globalAlpha = 1;
+      c.strokeStyle = color; c.lineWidth = 1.5;
+      c.strokeRect(r.x, r.y, r.w, r.h);
+      c.fillStyle = color;
+      c.font = '700 13px Inter, system-ui, sans-serif';
+      c.fillText(info.head, r.x + 7, r.y + 14);
+      c.fillStyle = dark ? '#c5d3e6' : '#4a5f7a';
+      c.font = '500 10px Inter, system-ui, sans-serif';
+      c.fillText(info.sub, r.x + 7, r.y + 27);
+      c.restore();
+    }
+
     function drawItem(it, isSelected) {
       const c = state.ctx, pts = coordsOf(it);
       const color = it.color || state.color, width = it.width || state.width;
@@ -178,15 +224,21 @@
       if (it.type === 'horizontal') {
         const y = pts[0]?.y;
         if (y != null) { c.beginPath(); c.moveTo(0, y); c.lineTo(clipW, y); c.stroke(); }
-      } else if (it.type === 'priceRange') {
-        const y0 = pts[0]?.y, y1 = pts[1]?.y;
-        if (y0 != null && y1 != null) {
-          const top = Math.min(y0, y1), h = Math.abs(y1 - y0);
-          c.globalAlpha = 0.18; c.fillRect(0, top, clipW, h); c.globalAlpha = 1;
-          c.beginPath();
-          c.moveTo(0, top); c.lineTo(clipW, top);
-          c.moveTo(0, top + h); c.lineTo(clipW, top + h);
-          c.stroke();
+      } else if (it.type === 'pctMove') {
+        const a = pts[0], b = pts[1], info = pctInfo(it);
+        if (a && b && a.x != null && a.y != null && b.x != null && b.y != null && info) {
+          const top = Math.min(a.y, b.y), h = Math.abs(b.y - a.y);
+          const left = Math.min(a.x, b.x), w = Math.max(90, Math.abs(b.x - a.x));
+          const bx = clamp(left + w / 2 - 45, 0, Math.max(0, clipW - 90));
+          c.globalAlpha = 0.14;
+          c.fillRect(bx, top, Math.min(w, clipW - bx), Math.max(2, h));
+          c.globalAlpha = 1;
+          c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+          for (const p of [a, b]) {
+            c.beginPath(); c.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+            c.fillStyle = color; c.fill();
+          }
+          drawPctBadge(pctBadgeRect(a, b, info), info, color);
         }
       } else if (it.type === 'dateRange') {
         const x0 = pts[0]?.x, x1 = pts[1]?.x;
@@ -223,9 +275,7 @@
       // priceLabel is drawn natively by Lightweight Charts on the right price axis.
       if (isSelected && it.type !== 'priceLabel') {
         if (it.type === 'horizontal' && pts[0]?.y != null) handleAt(60, pts[0].y);
-        else if (it.type === 'priceRange' && pts[0]?.y != null && pts[1]?.y != null) {
-          handleAt(60, pts[0].y); handleAt(60, pts[1].y);
-        } else if (it.type === 'dateRange' && pts[0]?.x != null && pts[1]?.x != null) {
+        else if (it.type === 'dateRange' && pts[0]?.x != null && pts[1]?.x != null) {
           handleAt(pts[0].x, 60); handleAt(pts[1].x, 60);
         } else {
           for (const p of pts) if (p.x != null && p.y != null) handleAt(p.x, p.y);
@@ -277,16 +327,16 @@
           if (pts[0]?.y != null && Math.abs(y - pts[0].y) <= 8) {
             return { id: it.id, handle: Math.abs(x - 60) < 14 ? 'p0' : 'body', item: it };
           }
-        } else if (it.type === 'priceRange') {
-          const y0 = pts[0]?.y, y1 = pts[1]?.y;
-          if (y0 == null || y1 == null) continue;
-          const top = Math.min(y0, y1), bot = Math.max(y0, y1);
-          if (y >= top - 8 && y <= bot + 8 && x <= clipW) {
-            let handle = 'body';
-            if (Math.abs(y - top) <= 8) handle = 'p0';
-            else if (Math.abs(y - bot) <= 8) handle = 'p1';
-            return { id: it.id, handle, item: it };
+        } else if (it.type === 'pctMove') {
+          const a = pts[0], b = pts[1], info = pctInfo(it);
+          if (!a || !b || a.x == null || a.y == null || b.x == null || b.y == null || !info) continue;
+          if (dist({ x, y }, a) <= 10) return { id: it.id, handle: 'p0', item: it };
+          if (dist({ x, y }, b) <= 10) return { id: it.id, handle: 'p1', item: it };
+          const r = pctBadgeRect(a, b, info);
+          if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+            return { id: it.id, handle: 'body', item: it };
           }
+          if (distToSegment({ x, y }, a, b) <= 9) return { id: it.id, handle: 'body', item: it };
         } else if (it.type === 'dateRange') {
           const x0 = pts[0]?.x, x1 = pts[1]?.x;
           if (x0 == null || x1 == null) continue;
@@ -439,8 +489,8 @@
         const item = state.items.find(it => it.id === act.id);
         if (!item) return;
         const dx = pt.x - act.start.x, dy = pt.y - act.start.y;
-        const yUses = ['horizontal', 'priceRange', 'trend', 'arrow', 'text', 'priceLabel'].includes(item.type);
-        const xUses = ['dateRange', 'trend', 'arrow', 'text'].includes(item.type);
+        const yUses = ['horizontal', 'pctMove', 'trend', 'arrow', 'text', 'priceLabel'].includes(item.type);
+        const xUses = ['dateRange', 'pctMove', 'trend', 'arrow', 'text'].includes(item.type);
         item.points = act.orig.map((o, i) => {
           const px = act.origPx[i] || {};
           const movedT = xUses && typeof px.x === 'number' ? (fromX(px.x + dx) ?? o.t) : o.t;
@@ -465,9 +515,10 @@
         let valid = true, points;
         if (act.type === 'horizontal') {
           points = [{ t: a.t, p: b.p }];
-        } else if (act.type === 'priceRange') {
-          if (ay == null || by == null || Math.abs(ay - by) < 4) valid = false;
-          points = [{ t: a.t, p: Math.min(a.p, b.p) }, { t: a.t, p: Math.max(a.p, b.p) }];
+        } else if (act.type === 'pctMove') {
+          if (ax == null || ay == null || bx == null || by == null || dist({ x: ax, y: ay }, { x: bx, y: by }) < 5) valid = false;
+          if (a.p <= 0 || b.p <= 0) valid = false;
+          points = [{ t: a.t, p: a.p }, { t: b.t, p: b.p }];
         } else if (act.type === 'dateRange') {
           if (ax == null || bx == null || Math.abs(ax - bx) < 4) valid = false;
           points = [{ t: Math.min(a.t, b.t), p: a.p }, { t: Math.max(a.t, b.t), p: a.p }];
