@@ -2494,5 +2494,33 @@
 <script src="scoring-ui.js?v=4"></script>
 <script src="fundamentals.js?v=5"></script>
 <script src="scan.js?v=12"></script>
+<script>
+/* Step through scan result rows: ArrowLeft = previous symbol, ArrowRight = next symbol. */
+(function () {
+  var stepIdx = -1;
+  function stepSymbols(e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if (t && t.closest && t.closest('button, a, [role="tab"], .symbol-item, .ov-toggle, .tf-btn')) return;
+    var syms = Array.prototype.slice.call(document.querySelectorAll('#scanTable tbody tr[data-sym]')).map(function (tr) { return tr.dataset.sym; });
+    if (!syms.length) return;
+    var sel = window.ScanDashboard && window.ScanDashboard.selected;
+    if (stepIdx < 0 || (sel && syms.indexOf(sel) >= 0)) {
+      stepIdx = sel ? syms.indexOf(sel) : 0;
+      if (stepIdx < 0) stepIdx = 0;
+    }
+    var next = (e.key === 'ArrowRight') ? Math.min(stepIdx + 1, syms.length - 1) : Math.max(stepIdx - 1, 0);
+    if (next === stepIdx) return;
+    stepIdx = next;
+    var sym = syms[next];
+    if (window.ScanDashboard && window.ScanDashboard.openAnalysis) {
+      window.ScanDashboard.openAnalysis(sym);
+    }
+  }
+  document.addEventListener('keydown', stepSymbols);
+})();
+</script>
 </body>
 </html>
