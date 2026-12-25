@@ -25,7 +25,7 @@ jobs:
       - name: Test updater
         run: node --test tests/update-delivery.test.cjs
       - name: Fetch latest published reports
-        run: node update-delivery.cjs
+        run: node update-delivery.cjs || (echo "Retrying after 45s..." && sleep 45 && node update-delivery.cjs)
       - name: Commit changed data
         run: |
           git add -- delivery_bulk.json
