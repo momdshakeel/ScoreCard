@@ -1392,18 +1392,20 @@
   // EMA cross markers matching the scan-table EMA Cross column:
   // latest cross only per pair within the same lookbacks (10/20=60, 20/50=120, 50/200=300).
   // Uses existing EMA series (no extra network/calculation beyond a small scan).
-  function buildCrossMarkers(cutoff) {
+  // Returns markers for the price (candle) series and for each fast EMA line series.
+  function buildEmaCrossMarkerSets(cutoff) {
     const PAIRS = [
-      { fast: 'ema10', slow: 'ema20', lookback: 60, label: '10/20',
+      { fast: 'ema10', slow: 'ema20', fastSeries: 'ema10Series', lookback: 60, label: '10/20',
         up: '#0b6e4f', down: '#b71c1c' },
-      { fast: 'ema20', slow: 'ema50', lookback: 120, label: '20/50',
+      { fast: 'ema20', slow: 'ema50', fastSeries: 'ema20Series', lookback: 120, label: '20/50',
         up: '#1b5e20', down: '#8b0000' },
-      { fast: 'ema50', slow: 'ema200', lookback: 300, label: '50/200',
+      { fast: 'ema50', slow: 'ema200', fastSeries: 'ema50Series', lookback: 300, label: '50/200',
         up: '#0d47a1', down: '#7f1d1d' }
     ];
-    const markers = [];
+    const out = { price: [], ema10: [], ema20: [], ema50: [] };
+    if (!viewRows || !viewSeries) return out;
     for (const pair of PAIRS) {
-      const fastArr = viewSeries?.[pair.fast], slowArr = viewSeries?.[pair.slow];
+      const fastArr = viewSeries[pair.fast], slowArr = viewSeries[pair.slow];
       if (!fastArr || !slowArr) continue;
       const last = viewRows.length - 1;
       let crossIdx = -1, dir = null;
@@ -1419,15 +1421,26 @@
       if (age > pair.lookback) continue;
       const r = viewRows[crossIdx];
       if (!r || r.t < cutoff) continue;
-      markers.push({
-        time: Math.floor(r.t / 1000),
+      const time = Math.floor(r.t / 1000);
+      const color = dir === 'up' ? pair.up : pair.down;
+      const shape = dir === 'up' ? 'arrowUp' : 'arrowDown';
+      // On candle: shows which pair crossed (visible on price action).
+      out.price.push({
+        time,
         position: dir === 'up' ? 'belowBar' : 'aboveBar',
-        color: dir === 'up' ? pair.up : pair.down,
-        shape: dir === 'up' ? 'arrowUp' : 'arrowDown',
+        color, shape, size: 2,
         text: pair.label + (dir === 'up' ? '↑' : '↓')
       });
+      // On fast EMA line: shows exact cross point on the EMA itself.
+      const lineKey = pair.fast; // ema10 / ema20 / ema50
+      if (out[lineKey]) out[lineKey].push({
+        time,
+        position: dir === 'up' ? 'belowBar' : 'aboveBar',
+        color, shape, size: 2,
+        text: dir === 'up' ? 'BC' : 'DC'
+      });
     }
-    return markers;
+    return out;
   }
   function buildMacdHist(cutoff) {
     const out = [];
@@ -1618,7 +1631,12 @@
       volumeSeries.setData([]); volMaSeries.setData([]); volumeSeries.setMarkers([]);
     }
     updateVolLegend(volM, cutoff);
-    priceSeries.setMarkers(buildAllMarkers(cutoff));
+    const emaCross = document.getElementById('ovCross').checked ? buildEmaCrossMarkerSets(cutoff) : { price: [], ema10: [], ema20: [], ema50: [] };
+    priceSeries.setMarkers(buildAllMarkers(cutoff, emaCross.price));
+    // Also mark the exact cross point on the fast EMA line (BC=bullish cross, DC=bearish cross).
+    if (ema10Series) ema10Series.setMarkers(document.getElementById('ovEMA10').checked ? emaCross.ema10 : []);
+    if (ema20Series) ema20Series.setMarkers(document.getElementById('ovEMA20').checked ? emaCross.ema20 : []);
+    if (ema50Series) ema50Series.setMarkers(document.getElementById('ovEMA50').checked ? emaCross.ema50 : []);
     const vcpToggle = document.getElementById('ovVCP');
     if (vcpToggle && vcpToggle.checked && lastBaseInfo) drawVCP(lastBaseInfo, cutoff);
     else clearVCP();
@@ -1982,21 +2000,23 @@
     }
   }
 
-  function buildAllMarkers(cutoff) {
+  function buildAllMarkers(cutoff, emaCrossPriceMarkers) {
     const markers = [];
-    if (document.getElementById('ovCross').checked) markers.push(...buildCrossMarkers(cutoff));
+    if (document.getElementById('ovCross').checked && Array.isArray(emaCrossPriceMarkers)) {
+      markers.push(...emaCrossPriceMarkers);
+    }
     const vcpToggle = document.getElementById('ovVCP');
     if (vcpToggle && vcpToggle.checked && lastBaseInfo && !lastBaseInfo.insufficient) {
       if (lastBaseInfo.lastBreakout && lastRows[lastBaseInfo.lastBreakout.bar].t >= cutoff) {
         const boTime = viewTimeForDailyIndex(lastBaseInfo.lastBreakout.bar);
         markers.push({ time: boTime, position: 'belowBar',
           color: lastBaseInfo.lastBreakout.vol ? '#00c853' : '#9e9e9e',
-          shape: 'arrowUp',
+          shape: 'arrowUp', size: 1,
           text: lastBaseInfo.lastBreakout.vol ? 'BO' : 'weak' });
       }
       if (lastBaseInfo.active && lastBaseInfo.current && lastBaseInfo.current.nearPivot) {
         const lastTime = viewTimeForDailyIndex(lastRows.length - 1);
-        markers.push({ time: lastTime, position: 'aboveBar', color: '#ffc107', shape: 'circle', text: 'near' });
+        markers.push({ time: lastTime, position: 'aboveBar', color: '#ffc107', shape: 'circle', size: 1, text: 'near' });
       }
     }
     return markers.sort((a,b) => a.time-b.time);
