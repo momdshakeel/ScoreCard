@@ -15,6 +15,13 @@
     "IOC","GAIL","VEDL","HINDALCO","DLF","ZOMATO","PIDILITIND","SIEMENS","ABB","BOSCHLTD","DMART"];
 
   const BASE_RANK = { "Breakout": 4, "Base": 3, "Weak BO": 2, "—": 1 };
+  // Fixed multi-timeframe EMA cross panel. Lookbacks cap "Aged" so a stale
+  // fast cross from months ago is not reported as a fresh signal.
+  const EMA_PAIRS = [
+    { fast: 10, slow: 20, lookback: 60, alwaysAlign: false },
+    { fast: 20, slow: 50, lookback: 120, alwaysAlign: false },
+    { fast: 50, slow: 200, lookback: 300, alwaysAlign: true }
+  ];
   const SORT_KEYS = {
     symbol:   r => (r.symbol || "").toUpperCase(),
     price:    r => (r.price != null ? r.price : -Infinity),
@@ -136,6 +143,100 @@
     return `<span class="pattern-cell"><b>${score}/100</b><small class="pattern-tag ${tone}">${label}</small></span>`;
   }
 
+  function emaSeries(closes, period) {
+    const out = new Array(closes.length).fill(null);
+    if (closes.length < period) return out;
+    const k = 2 / (period + 1);
+    let sum = 0;
+    for (let i = 0; i < period; i++) sum += closes[i];
+    let ema = sum / period;
+    out[period - 1] = ema;
+    for (let i = period; i < closes.length; i++) {
+      ema = closes[i] * k + ema * (1 - k);
+      out[i] = ema;
+    }
+    return out;
+  }
+
+  function emaCrossDate(ts) {
+    return new Date(ts).toLocaleDateString('en-GB', {
+      timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric'
+    });
+  }
+
+  function computeEmaCross(rows) {
+    if (!Array.isArray(rows) || rows.length < 21) return null;
+    const closes = rows.map(r => r.c);
+    if (closes.some(v => !Number.isFinite(v))) return null;
+    const last = rows.length - 1;
+    return EMA_PAIRS.map(pair => {
+      const fast = emaSeries(closes, pair.fast);
+      const slow = emaSeries(closes, pair.slow);
+      const align = fast[last] != null && slow[last] != null
+        ? (fast[last] >= slow[last] ? 'up' : 'down') : null;
+      let crossIdx = -1, dir = null;
+      for (let i = last; i >= 1; i--) {
+        if (fast[i] == null || slow[i] == null || fast[i-1] == null || slow[i-1] == null) break;
+        const cur = fast[i] - slow[i], prev = fast[i-1] - slow[i-1];
+        if (prev <= 0 && cur > 0) { crossIdx = i; dir = 'up'; break; }
+        if (prev >= 0 && cur < 0) { crossIdx = i; dir = 'down'; break; }
+      }
+      const age = crossIdx >= 0 ? last - crossIdx : null;
+      const inLookback = age != null && age <= pair.lookback;
+      return {
+        dir: inLookback ? dir : null,
+        bucket: inLookback ? (age <= 5 ? 'Fresh' : age <= 20 ? 'Recent' : 'Aged') : null,
+        age: inLookback ? age : null,
+        date: inLookback && rows[crossIdx]?.t != null ? emaCrossDate(rows[crossIdx].t) : null,
+        align
+      };
+    });
+  }
+
+  function escAttr(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  }
+
+  function emaCrossCell(entries) {
+    if (!Array.isArray(entries) || entries.length !== EMA_PAIRS.length) {
+      return '<span class="ema-cross" title="Run a scan to compute EMA crosses">Rescan</span>';
+    }
+    const lines = [], tips = [];
+    let allUp = true, allDown = true;
+    entries.forEach((e, i) => {
+      const p = EMA_PAIRS[i], label = p.fast + '/' + p.slow, info = e || {};
+      const dir = info.dir || (p.alwaysAlign ? info.align : null);
+      const hasCross = !!info.bucket;
+      const arrow = dir === 'up' ? '↑' : dir === 'down' ? '↓' : '—';
+      const tone = hasCross ? (info.dir === 'up' ? 'up' : 'down')
+        : (p.alwaysAlign && info.align ? 'align-' + info.align : 'none');
+      const tag = hasCross ? info.bucket : '—';
+      lines.push(`<span class="ema-line ${tone}"><span class="ema-pair">${label}</span><span class="ema-arrow">${arrow}</span><span class="ema-tag">${tag}</span></span>`);
+      if (hasCross) {
+        tips.push(`${label}: ${info.dir === 'up' ? '↑ Bullish' : '↓ Bearish'} cross ${info.date || '—'} (${info.age} candle${info.age === 1 ? '' : 's'} ago) · ${info.bucket}`);
+      } else if (p.alwaysAlign && info.align) {
+        tips.push(`${label}: ${info.align === 'up' ? '↑ 50 EMA > 200 EMA (primary uptrend)' : '↓ 50 EMA < 200 EMA (primary downtrend)'} · no cross in ${p.lookback} candles`);
+      } else {
+        tips.push(`${label}: no cross in ${p.lookback} candles`);
+      }
+      if (dir !== 'up') allUp = false;
+      if (dir !== 'down') allDown = false;
+    });
+    const conf = allUp ? ' ema-bull' : allDown ? ' ema-bear' : '';
+    return `<span class="ema-cross${conf}" title="${tips.map(escAttr).join('&#10;')}">${lines.join('')}</span>`;
+  }
+
+  function emaCrossText(entries) {
+    if (!Array.isArray(entries) || entries.length !== EMA_PAIRS.length) return '';
+    return entries.map((e, i) => {
+      const p = EMA_PAIRS[i], info = e || {};
+      const dir = info.dir || (p.alwaysAlign ? info.align : null);
+      const arrow = dir === 'up' ? '↑' : dir === 'down' ? '↓' : '—';
+      const tag = info.bucket ? ' ' + info.bucket : '';
+      return `${p.fast}/${p.slow}:${arrow}${tag}`;
+    }).join(' | ');
+  }
+
   function renderTable() {
     if (!tbody) return;
     const focusedRow = document.activeElement && document.activeElement.closest('#scanTable tbody tr[data-sym]');
@@ -185,6 +286,7 @@
         <td>${r.stage ? `<span class="stage-badge stage-${r.stage.stage || 'unknown'}" title="Evidence score: ${r.stage.confidence ?? '—'}/100">${r.stage.label}</span><small class="stage-detail">${r.stage.phase || 'Unclassified'}${r.stage.volumeConfirmed ? ' · Vol ✓' : ''}${r.stage.provisional ? ' · Partial week' : ''}</small>` : '<span class="stage-badge stage-unknown">Rescan</span>'}</td>
         <td>${r.baseStatus === 'Breakout' && r.breakoutAge != null && r.breakoutAge <= 5
           ? '<span class="inst-badge pass">Fresh BO</span>' : r.baseStatus}</td>
+        <td>${emaCrossCell(r.emaCross)}</td>
         <td>${patternCell(r.patterns?.volume, 'volume')}</td>
         <td>${patternCell(r.patterns?.vcp, 'vcp')}</td>
         <td>${delCell}</td>
@@ -193,7 +295,7 @@
         <td>${bulkCell}</td>
         <td>${r.instPass != null ? r.instPass : "—"}/${r.instAvailable != null ? r.instAvailable : 5}</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="18" style="text-align:center;padding:18px;">No stocks match the current filters.</td></tr>`;
+    }).join("") || `<tr><td colspan="19" style="text-align:center;padding:18px;">No stocks match the current filters.</td></tr>`;
 
     window.ScanDashboard.update(results, list);
 
@@ -253,7 +355,7 @@
 
   function exportCSV() {
     const keyFn = SORT_KEYS[sortCol] || SORT_KEYS.final;
-    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Setup score","Setup rating","Trend Template","RS Rating","RS weighted return %","Weinstein stage","Stage phase","Stage confidence","Stage volume confirmed","Base","Volume BO score","Volume BO status","RVOL","VCP score","VCP status","VCP pivot","VCP contractions %","Delivery %","MF 1M %","MF 3M %","MF 3M quantity change","MF signal score","MF signal status","Bulk Deal","Institutional"]];
+    const rows = [["Symbol","Price","Basic %","Weighted %","Final %","Setup score","Setup rating","Trend Template","RS Rating","RS weighted return %","Weinstein stage","Stage phase","Stage confidence","Stage volume confirmed","Base","EMA Cross (10/20 | 20/50 | 50/200)","Volume BO score","Volume BO status","RVOL","VCP score","VCP status","VCP pivot","VCP contractions %","Delivery %","MF 1M %","MF 3M %","MF 3M quantity change","MF signal score","MF signal status","Bulk Deal","Institutional"]];
     filteredResults()
       .sort((a, b) => {
         const ka = keyFn(a), kb = keyFn(b);
@@ -270,7 +372,7 @@
         r.basicPercent, r.weighted, r.finalScore,
         r.setup?.score ?? "", r.setup?.status ?? "",
         r.ttCount + "/8", r.rsRating ?? "", r.rsRaw == null ? "" : (100*r.rsRaw.value).toFixed(2), r.stage?.label ?? "", r.stage?.phase ?? "", r.stage?.confidence ?? "",
-        r.stage ? String(r.stage.volumeConfirmed) : "", r.baseStatus,
+        r.stage ? String(r.stage.volumeConfirmed) : "", r.baseStatus, emaCrossText(r.emaCross),
         r.patterns?.volume?.score ?? "", r.patterns?.volume?.status ?? "",
         r.patterns?.volume?.rvol?.toFixed(2) ?? "", r.patterns?.vcp?.score ?? "",
         r.patterns?.vcp?.status ?? "", r.patterns?.vcp?.pivot?.toFixed(2) ?? "",
@@ -359,6 +461,7 @@
             ttCount: baseInfo.ttDetails ? baseInfo.ttDetails.count : 0,
             baseStatus: baseInfo.active ? "Base" : (baseInfo.lastBreakout ? (baseInfo.lastBreakout.vol ? "Breakout" : "Weak BO") : "—"),
             breakoutAge: baseInfo.lastBreakout ? data.rows.length - 1 - baseInfo.lastBreakout.bar : null,
+            emaCross: computeEmaCross(data.rows),
             deliveryPct: delInfo && delInfo.deliveryPct != null ? delInfo.deliveryPct : null,
             deliveryTradeDate: delInfo && delInfo.tradeDate ? delInfo.tradeDate : null,
             bulkRecent: !!(delInfo && delInfo.bulkRecent),

@@ -164,6 +164,20 @@ body { padding:clamp(8px,2vw,28px); color:var(--ink); }
 .overlay-details .chart-controls { padding:8px; }
 .compact-results #scanTable tbody td { padding:3px 7px; }
 .compact-results #scanTable thead th { padding:5px 7px; }
+.ema-cross { display:inline-flex; flex-direction:column; gap:2px; font-size:.72rem; line-height:1.25; white-space:nowrap; }
+.ema-line { display:flex; align-items:center; gap:4px; }
+.ema-pair { color:var(--muted); font-variant-numeric:tabular-nums; min-width:34px; }
+.ema-arrow { font-weight:700; width:10px; text-align:center; }
+.ema-tag { font-size:.68rem; font-weight:700; padding:0 4px; border-radius:6px; }
+.ema-line.up .ema-arrow, .ema-line.up .ema-tag { color:#0c481c; }
+.ema-line.up .ema-tag { background:#d3ebd3; }
+.ema-line.down .ema-arrow, .ema-line.down .ema-tag { color:#9e2c2c; }
+.ema-line.down .ema-tag { background:#fbe2e2; }
+.ema-line.none, .ema-line.align-up, .ema-line.align-down { color:var(--muted); }
+.ema-line.align-up .ema-arrow { color:#0c481c; }
+.ema-line.align-down .ema-arrow { color:#9e2c2c; }
+.ema-cross.ema-bull { border-left:2px solid #2e8b57; padding-left:5px; }
+.ema-cross.ema-bear { border-left:2px solid #d4585f; padding-left:5px; }
 html[data-theme="dark"] body { background:#101a28; }
 html[data-theme="dark"] :is(.subhead,.score-panel,.analytics-card,.checklist-section,.chart-wrap,.vcp-info,.metric,.atr-box,.symbol-dropdown,.symbol-item,.tf-btn,.sub-select,.ov-toggle,.reset-btn,.symbol-item:hover,.chart-symbol) {
   background:var(--panel); color:var(--ink); border-color:var(--line);

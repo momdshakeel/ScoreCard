@@ -184,7 +184,7 @@
   #chartPopup .pp-badge.hvy { background:#2962FF; color:#fff; }
   #chartPopup .pp-badge.hvq { background:#00B0FF; color:#fff; }
 </style>
-<link rel="stylesheet" href="dashboard.css?v=6" />
+<link rel="stylesheet" href="dashboard.css?v=7" />
 </head>
 <body>
 <div class="container" id="app">
@@ -607,6 +607,7 @@
             <th data-sort="rs" title="Nifty Total Market universe RS Rating">RS Rating <span class="sort-arrow">↕</span></th>
             <th data-sort="stage" title="Weinstein stage from weekly prices">Stage <span class="sort-arrow">↕</span></th>
             <th data-sort="base">Base <span class="sort-arrow">↕</span></th>
+            <th title="EMA crosses for 10/20 (60d), 20/50 (120d) and 50/200 (300d). ↑ bullish / ↓ bearish; Fresh 0-5d, Recent 6-20d, Aged >20d. Hover for cross dates.">EMA Cross</th>
             <th data-sort="volume" title="Volume breakout score and status">Vol BO <span class="sort-arrow">↕</span></th>
             <th data-sort="vcp" title="Volatility Contraction Pattern score">VCP <span class="sort-arrow">↕</span></th>
             <th data-sort="delivery">Deliv % <span class="sort-arrow">↕</span></th>
@@ -2449,6 +2450,6 @@
 <script src="dashboard.js?v=7"></script>
 <script src="scoring-ui.js?v=4"></script>
 <script src="fundamentals.js?v=5"></script>
-<script src="scan.js?v=11"></script>
+<script src="scan.js?v=12"></script>
 </body>
 </html>
