@@ -410,23 +410,27 @@
         <option value="mfi">MFI (14)</option>
         <option value="macd">MACD (12,26,9)</option>
       </select>
+      <details class="overlay-details">
+        <summary>Chart overlays</summary>
+        <div class="chart-controls">
+        <label class="ov-toggle"><input type="checkbox" id="ovEMA10" checked><span class="swatch" style="background:#00bcd4;"></span> EMA 10</label>
+        <label class="ov-toggle"><input type="checkbox" id="ovEMA20" checked><span class="swatch" style="background:#e91e63;"></span> EMA 20</label>
+        <label class="ov-toggle"><input type="checkbox" id="ovEMA50" checked><span class="swatch" style="background:#2962ff;"></span> EMA 50</label>
+        <label class="ov-toggle"><input type="checkbox" id="ovEMA200" checked><span class="swatch" style="background:#ff9800;"></span> EMA 200</label>
+        <label class="ov-toggle"><input type="checkbox" id="ovSMA150"><span class="swatch" style="background:#ffd54f;"></span> SMA 150</label>
+        <label class="ov-toggle"><input type="checkbox" id="ovSMA200"><span class="swatch" style="background:#e57373;"></span> SMA 200</label>
+        <label class="ov-toggle"><input type="checkbox" id="ovRS"><span class="swatch" style="background:#9c27b0;"></span> RS vs Total Market</label>
+        <label class="ov-toggle"><input type="checkbox" id="ovATR"><span class="swatch" style="background:#ff9800;"></span> ATR Bands</label>
+        <label class="ov-toggle"><input type="checkbox" id="ovVol" checked>📊 Volume (HVE/HVY/HVQ)</label>
+        <label class="ov-toggle"><input type="checkbox" id="ovCross" checked> EMA Cross markers</label>
+        <label class="ov-toggle"><input type="checkbox" id="ovVCP" checked>📦 Base / Pivot</label>
+        <label class="ov-toggle"><input type="checkbox" id="ovPattern" checked> VCP pivot</label>
+        </div>
+      </details>
     </div>
     <p id="intervalNote" class="scan-note" hidden>Indicators use the selected interval. Longer averages require enough bars. Base and VCP signals use daily data.</p>
 
-    <div class="chart-controls">
-      <label class="ov-toggle"><input type="checkbox" id="ovEMA10" checked><span class="swatch" style="background:#00bcd4;"></span> EMA 10</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovEMA20" checked><span class="swatch" style="background:#e91e63;"></span> EMA 20</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovEMA50" checked><span class="swatch" style="background:#2962ff;"></span> EMA 50</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovEMA200" checked><span class="swatch" style="background:#ff9800;"></span> EMA 200</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovSMA150"><span class="swatch" style="background:#ffd54f;"></span> SMA 150</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovSMA200"><span class="swatch" style="background:#e57373;"></span> SMA 200</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovRS"><span class="swatch" style="background:#9c27b0;"></span> RS vs Total Market</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovATR"><span class="swatch" style="background:#ff9800;"></span> ATR Bands</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovVol" checked>📊 Volume (HVE/HVY/HVQ)</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovCross" checked> EMA Cross markers</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovVCP" checked>📦 Base / Pivot</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovPattern" checked> VCP pivot</label>
-    </div>
+    
 
     <div class="chart-wrap" id="mainChartWrap">
       <div id="chartContainer"></div>

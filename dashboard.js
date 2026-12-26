@@ -250,12 +250,6 @@
   });
   document.body.classList.toggle('compact-results', !!read('nse_compact', false));
   $('compactToggle').setAttribute('aria-pressed', String(document.body.classList.contains('compact-results')));
-  const overlay = document.querySelector('#ovEMA10').closest('.chart-controls');
-  if (overlay) {
-    const details = document.createElement('details'), summary = document.createElement('summary');
-    details.className = 'overlay-details'; summary.textContent = 'Chart overlays';
-    overlay.before(details); details.append(summary, overlay);
-  }
   const tabs = [...document.querySelectorAll('.tab-btn[data-tab]')];
   document.querySelector('.tab-nav').setAttribute('role', 'tablist');
   function syncTabs() {
