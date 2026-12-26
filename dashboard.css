@@ -371,3 +371,53 @@ html[data-theme="dark"] .mf-tag.exit { background: #4a2328; color: #f2a6ae; }
   padding:8px;
 }
 #tab-chart .overlay-details .chart-controls .ov-toggle { justify-content:flex-start; white-space:nowrap; }
+
+
+/* Chart toolbar (sample-inspired, theme-aware) */
+#legacyChartControls { display:none !important; }
+.toolbar {
+  display:inline-flex;
+  align-items:center;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:4px 8px;
+  gap:2px;
+  flex-wrap:nowrap;
+  white-space:nowrap;
+  overflow-x:auto;
+  overflow-y:visible;
+  user-select:none;
+  position:relative;
+  max-width:100%;
+}
+.dd-item { position:relative; display:inline-flex; align-items:center; }
+.dd-trigger {
+  display:inline-flex; align-items:center; gap:6px;
+  background:transparent; border:none; color:var(--ink);
+  font:inherit; font-size:.8rem; padding:4px 7px; border-radius:4px; cursor:pointer;
+  transition:background .15s; white-space:nowrap;
+}
+.dd-trigger:hover, .dd-item.open .dd-trigger { background:var(--soft); }
+.dd-trigger svg {
+  width:15px; height:15px; stroke:var(--ink); fill:none;
+  stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; display:block;
+}
+.dd-trigger .fx { font-family:Georgia,serif; font-style:italic; font-size:14px; line-height:1; }
+.dd-trigger .fx sub { font-size:9px; font-style:normal; }
+.sep { width:1px; height:18px; background:var(--line); margin:0 4px; flex:0 0 auto; }
+.dropdown-menu {
+  display:none; position:absolute; top:calc(100% + 6px); left:0; min-width:180px;
+  background:var(--panel); border:1px solid var(--line); border-radius:6px;
+  box-shadow:0 6px 18px rgba(0,0,0,.35); padding:4px 0; z-index:120;
+  max-height:360px; overflow:auto;
+}
+.dd-item.open .dropdown-menu { display:block; }
+.dropdown-option {
+  padding:7px 12px; color:var(--ink); font-size:.78rem; cursor:pointer;
+  display:flex; justify-content:space-between; align-items:center; gap:10px;
+}
+.dropdown-option:hover { background:var(--soft); }
+.dropdown-option.selected { color:var(--accent); font-weight:700; }
+.dropdown-option .check { width:14px; color:var(--accent); font-weight:700; flex:0 0 14px; }
+#chartToolbar .toolbar-note { margin-left:8px; font-size:.72rem; color:var(--muted); }

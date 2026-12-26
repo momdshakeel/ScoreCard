@@ -383,55 +383,47 @@
   <div id="tab-chart" class="tab-content">
     <h3 style="color:#102a4b;"><i class="fas fa-chart-area" style="color:#1a6ed8;"></i> 5-Year Price Chart with Indicators</h3>
 
-    <div class="chart-controls">
+    <div id="chartToolbar" class="toolbar" aria-label="Chart toolbar"></div>
+
+    <!-- Hidden legacy controls kept for existing chart logic -->
+    <div id="legacyChartControls" class="legacy-controls" aria-hidden="true">
       <button id="openFundamentals" class="tf-btn" type="button" aria-haspopup="dialog">Fundamentals</button>
-      <span class="tf-label">Range:</span>
       <select id="rangeSelect" class="sub-select">
         <option value="5" selected>5Y</option>
         <option value="3">3Y</option>
         <option value="2">2Y</option>
         <option value="1">1Y</option>
       </select>
-      <span class="tf-label">Interval:</span>
       <select id="intervalSelect" class="sub-select">
         <option value="D" selected>D</option>
         <option value="W">W</option>
         <option value="M">M</option>
       </select>
-      <span class="stage-badge stage-unknown" id="chartRSRating">RS Rating —</span>
-      <span class="chart-symbol" id="chartSymbol">—</span>
-      <span class="tf-label">Chart type:</span>
       <select id="chartTypeSelect" class="sub-select">
         <option value="hlc" selected>HLC Bar</option>
         <option value="ohlc">OHLC Bar</option>
         <option value="candle">Candles</option>
-        <option value="line">Line</option>
+        <option value="bars">Bars</option>
       </select>
-      <span class="tf-label">Sub-indicator:</span>
       <select id="subIndicator" class="sub-select">
-        <option value="none">None</option>
+        <option value="none" selected>None</option>
         <option value="rsi">RSI (14)</option>
         <option value="mfi">MFI (14)</option>
         <option value="macd">MACD (12,26,9)</option>
       </select>
-      <details class="overlay-details">
-        <summary>Chart overlays</summary>
-        <div class="chart-controls">
-        <label class="ov-toggle"><input type="checkbox" id="ovEMA10" checked><span class="swatch" style="background:#00bcd4;"></span> EMA 10</label>
-        <label class="ov-toggle"><input type="checkbox" id="ovEMA20" checked><span class="swatch" style="background:#e91e63;"></span> EMA 20</label>
-        <label class="ov-toggle"><input type="checkbox" id="ovEMA50" checked><span class="swatch" style="background:#2962ff;"></span> EMA 50</label>
-        <label class="ov-toggle"><input type="checkbox" id="ovEMA200" checked><span class="swatch" style="background:#ff9800;"></span> EMA 200</label>
-        <label class="ov-toggle"><input type="checkbox" id="ovSMA150"><span class="swatch" style="background:#ffd54f;"></span> SMA 150</label>
-        <label class="ov-toggle"><input type="checkbox" id="ovSMA200"><span class="swatch" style="background:#e57373;"></span> SMA 200</label>
-        <label class="ov-toggle"><input type="checkbox" id="ovRS"><span class="swatch" style="background:#9c27b0;"></span> RS vs Total Market</label>
-        <label class="ov-toggle"><input type="checkbox" id="ovATR"><span class="swatch" style="background:#ff9800;"></span> ATR Bands</label>
-        <label class="ov-toggle"><input type="checkbox" id="ovVol" checked>📊 Volume (HVE/HVY/HVQ)</label>
-        <label class="ov-toggle"><input type="checkbox" id="ovCross" checked> EMA Cross markers</label>
-        <label class="ov-toggle"><input type="checkbox" id="ovVCP" checked>📦 Base / Pivot</label>
-        <label class="ov-toggle"><input type="checkbox" id="ovPattern" checked> VCP pivot</label>
-        </div>
-      </details>
+      <label class="ov-toggle"><input type="checkbox" id="ovEMA10" checked><span class="swatch" style="background:#9467bd"></span>EMA 10</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovEMA20" checked><span class="swatch" style="background:#f39c12"></span>EMA 20</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovEMA50" checked><span class="swatch" style="background:#16a085"></span>EMA 50</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovSMA150"><span class="swatch" style="background:#d68910"></span>150 SMA</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovEMA200" checked><span class="swatch" style="background:#8e44ad"></span>EMA 200</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovRS"><span class="swatch" style="background:#1a5276"></span>RS vs Total Market</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovATR"><span class="swatch" style="background:#e67e22;border-style:dashed"></span>ATR Bands</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovVol" checked><span class="swatch" style="background:#4a90d9"></span>Volume (HVE/HVY/HVQ)</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovCross" checked><span class="swatch" style="background:#1f9d55"></span>EMA Cross markers</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovVCP" checked><span class="swatch" style="background:#2ecc71"></span>Base/Pivot</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovPattern" checked><span class="swatch" style="background:#c0392b;border-style:dashed"></span>VCP pivot</label>
     </div>
+
     <p id="intervalNote" class="scan-note" hidden>Indicators use the selected interval. Longer averages require enough bars. Base and VCP signals use daily data.</p>
 
     
@@ -1238,6 +1230,12 @@
       return priceChart.addBarSeries({
         upColor: '#26a69a', downColor: '#ef5350',
         openVisible: true, thinBars: false
+      });
+    }
+    if (type === 'bars') {
+      return priceChart.addBarSeries({
+        upColor: '#26a69a', downColor: '#ef5350',
+        openVisible: true, thinBars: true
       });
     }
     return priceChart.addLineSeries({
@@ -2525,6 +2523,222 @@
   }
   document.addEventListener('keydown', stepSymbols);
 })();
+</script>
+
+<!-- Chart toolbar script -->
+<script>
+
+(function () {
+  var toolbar = document.getElementById('chartToolbar');
+  if (!toolbar) return;
+
+  function svgSearch() { return '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="20" y2="20"/></svg>'; }
+  function svgCandles() { return '<svg viewBox="0 0 24 24"><path d="M7 6h3v6H7zM8.5 4v2M8.5 12v3"/><path d="M14 12h3v6h-3zM15.5 8v4M15.5 18v2"/></svg>'; }
+  function svgFx() { return '<span class="fx">f<sub>x</sub></span>'; }
+
+  var rangeSel = document.getElementById('rangeSelect');
+  var intervalSel = document.getElementById('intervalSelect');
+  var chartTypeSel = document.getElementById('chartTypeSelect');
+  var subSel = document.getElementById('subIndicator');
+
+  function closeAll() {
+    var open = toolbar.querySelectorAll('.dd-item.open');
+    for (var i = 0; i < open.length; i++) open[i].classList.remove('open');
+  }
+
+  function makeSep() {
+    var s = document.createElement('span');
+    s.className = 'sep';
+    return s;
+  }
+
+  function setTriggerLabel(trigger, iconHtml, label) {
+    trigger.innerHTML = (iconHtml || '') + '<span class="dd-label">' + label + '</span>';
+  }
+
+  function buildDropdown(config) {
+    var dd = document.createElement('div');
+    dd.className = 'dd-item';
+    dd.dataset.id = config.id;
+    var trigger = document.createElement('button');
+    trigger.className = 'dd-trigger';
+    trigger.type = 'button';
+    setTriggerLabel(trigger, config.icon || '', config.label || '');
+    var menu = document.createElement('div');
+    menu.className = 'dropdown-menu';
+    dd.appendChild(trigger);
+    dd.appendChild(menu);
+    trigger.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var wasOpen = dd.classList.contains('open');
+      closeAll();
+      if (!wasOpen) dd.classList.add('open');
+      if (config.onOpen) config.onOpen(menu, trigger, dd);
+    });
+    return { dd: dd, trigger: trigger, menu: menu };
+  }
+
+  function syncSelectMenu(menu, selectEl, labelPrefix) {
+    menu.innerHTML = '';
+    var opts = Array.prototype.slice.call(selectEl.options);
+    for (var i = 0; i < opts.length; i++) {
+      (function (opt) {
+        var row = document.createElement('div');
+        row.className = 'dropdown-option' + (opt.selected ? ' selected' : '');
+        row.innerHTML = '<span>' + opt.textContent + '</span><span class="check">' + (opt.selected ? '✓' : '') + '</span>';
+        row.addEventListener('click', function (e) {
+          e.stopPropagation();
+          selectEl.value = opt.value;
+          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+          syncSelectMenu(menu, selectEl, labelPrefix);
+          closeAll();
+        });
+        menu.appendChild(row);
+      })(opts[i]);
+    }
+  }
+
+  function syncTriggerFromSelect(trigger, iconHtml, selectEl, fallback) {
+    var opt = selectEl.options[selectEl.selectedIndex];
+    setTriggerLabel(trigger, iconHtml, (opt && opt.textContent) || fallback || '');
+  }
+
+  // 1) Symbol search (scan result table symbols only)
+  var symDD = buildDropdown({ id: 'symbols', icon: svgSearch(), label: (document.getElementById('chartSymbol') && document.getElementById('chartSymbol').textContent.replace('—','').trim()) || 'Symbol' });
+  function rebuildSymbolMenu() {
+    var syms = Array.prototype.slice.call(document.querySelectorAll('#scanTable tbody tr[data-sym]'))
+      .map(function (tr) { return tr.dataset.sym; })
+      .filter(Boolean);
+    // de-dup while preserving order
+    var seen = {}; var uniq = [];
+    for (var i = 0; i < syms.length; i++) { if (!seen[syms[i]]) { seen[syms[i]] = true; uniq.push(syms[i]); } }
+    symDD.menu.innerHTML = '';
+    if (!uniq.length) {
+      var empty = document.createElement('div');
+      empty.className = 'dropdown-option';
+      empty.style.cursor = 'default';
+      empty.textContent = 'No scan symbols';
+      symDD.menu.appendChild(empty);
+      return;
+    }
+    var current = (window.__activeChartSymbol || '').toUpperCase();
+    for (var j = 0; j < uniq.length; j++) {
+      (function (sym) {
+        var row = document.createElement('div');
+        var sel = current && sym.toUpperCase() === current;
+        row.className = 'dropdown-option' + (sel ? ' selected' : '');
+        row.innerHTML = '<span>' + sym + '</span><span class="check">' + (sel ? '✓' : '') + '</span>';
+        row.addEventListener('click', function (e) {
+          e.stopPropagation();
+          window.__activeChartSymbol = sym;
+          setTriggerLabel(symDD.trigger, svgSearch(), sym);
+          closeAll();
+          if (window.ScanDashboard && typeof window.ScanDashboard.openAnalysis === 'function') {
+            window.ScanDashboard.openAnalysis(sym);
+          }
+        });
+        symDD.menu.appendChild(row);
+      })(uniq[j]);
+    }
+  }
+  symDD.trigger.addEventListener('click', function(){ rebuildSymbolMenu(); }, { capture: true });
+  toolbar.appendChild(symDD.dd);
+  toolbar.appendChild(makeSep());
+
+  // 2) Range
+  var rangeDD = buildDropdown({ id: 'range', icon: '', label: (rangeSel && rangeSel.options[rangeSel.selectedIndex].textContent) || '5Y' });
+  syncSelectMenu(rangeDD.menu, rangeSel, 'Range');
+  rangeSel.addEventListener('change', function(){ syncSelectMenu(rangeDD.menu, rangeSel); syncTriggerFromSelect(rangeDD.trigger,'',rangeSel,'5Y'); });
+  toolbar.appendChild(rangeDD.dd);
+
+  // 3) Interval (D/W/M)
+  var intDD = buildDropdown({ id: 'interval', icon: '', label: (intervalSel && intervalSel.options[intervalSel.selectedIndex].textContent) || 'D' });
+  syncSelectMenu(intDD.menu, intervalSel, 'Interval');
+  intervalSel.addEventListener('change', function(){ syncSelectMenu(intDD.menu, intervalSel); syncTriggerFromSelect(intDD.trigger,'',intervalSel,'D'); });
+  toolbar.appendChild(intDD.dd);
+  toolbar.appendChild(makeSep());
+
+  // 4) Chart type (HLC/OHLC/Candles/Bars)
+  var typeDD = buildDropdown({ id: 'chartType', icon: svgCandles(), label: (chartTypeSel && chartTypeSel.options[chartTypeSel.selectedIndex].textContent) || 'HLC Bar' });
+  syncSelectMenu(typeDD.menu, chartTypeSel, 'Type');
+  chartTypeSel.addEventListener('change', function(){ syncSelectMenu(typeDD.menu, chartTypeSel); syncTriggerFromSelect(typeDD.trigger, svgCandles(), chartTypeSel,'HLC Bar'); });
+  toolbar.appendChild(typeDD.dd);
+
+  // 5) Sub-indicator
+  var subDD = buildDropdown({ id: 'subIndicator', icon: '', label: (subSel && subSel.options[subSel.selectedIndex].textContent) || 'None' });
+  syncSelectMenu(subDD.menu, subSel, 'Sub');
+  subSel.addEventListener('change', function(){ syncSelectMenu(subDD.menu, subSel); syncTriggerFromSelect(subDD.trigger,'',subSel,'None'); });
+  toolbar.appendChild(subDD.dd);
+  toolbar.appendChild(makeSep());
+
+  // 6) fx overlays menu (checkbox list)
+  var overlayItems = [
+    { id: 'ovEMA10', label: 'EMA 10' },
+    { id: 'ovEMA20', label: 'EMA 20' },
+    { id: 'ovEMA50', label: 'EMA 50' },
+    { id: 'ovSMA150', label: 'EMA 150' },
+    { id: 'ovEMA200', label: 'EMA 200' },
+    { id: 'ovRS', label: 'RS vs Total Market' },
+    { id: 'ovATR', label: 'ATR Bands' },
+    { id: 'ovVol', label: 'Volume (HVE/HVY/HVQ)' },
+    { id: 'ovCross', label: 'EMA Cross Marker' },
+    { id: 'ovVCP', label: 'Base/Pivot' },
+    { id: 'ovPattern', label: 'VCP pivot' },
+    { id: 'sub:rsi', label: 'RSI', sub: 'rsi' },
+    { id: 'sub:mfi', label: 'MFI', sub: 'mfi' },
+    { id: 'sub:macd', label: 'MACD', sub: 'macd' }
+  ];
+  // Defaults requested
+  var defaultOn = { ovEMA10:true, ovEMA20:true, ovEMA50:true, ovEMA200:true, ovVol:true, ovCross:true, ovVCP:true, ovPattern:true, ovSMA150:false, ovRS:false, ovATR:false };
+  overlayItems.forEach(function(it){
+    if (it.id.indexOf('sub:') === 0) return;
+    var el = document.getElementById(it.id);
+    if (el && Object.prototype.hasOwnProperty.call(defaultOn, it.id)) el.checked = !!defaultOn[it.id];
+  });
+  if (subSel) subSel.value = 'none';
+
+  var fxDD = buildDropdown({ id: 'fx', icon: svgFx(), label: 'Indicators' });
+  function syncFxMenu() {
+    fxDD.menu.innerHTML = '';
+    overlayItems.forEach(function(it){
+      var row = document.createElement('div');
+      var checked = false;
+      if (it.id.indexOf('sub:') === 0) checked = (subSel && subSel.value === it.sub);
+      else { var el = document.getElementById(it.id); checked = !!(el && el.checked); }
+      row.className = 'dropdown-option' + (checked ? ' selected' : '');
+      row.innerHTML = '<span>' + it.label + '</span><span class="check">' + (checked ? '✓' : '') + '</span>';
+      row.addEventListener('click', function(e){
+        e.stopPropagation();
+        if (it.id.indexOf('sub:') === 0) {
+          if (subSel) { subSel.value = (subSel.value === it.sub) ? 'none' : it.sub; subSel.dispatchEvent(new Event('change', { bubbles:true })); }
+        } else {
+          var el = document.getElementById(it.id);
+          if (el) { el.checked = !el.checked; el.dispatchEvent(new Event('change', { bubbles:true })); }
+        }
+        syncFxMenu();
+        syncTriggerFromSelect(subDD.trigger,'',subSel,'None');
+      });
+      fxDD.menu.appendChild(row);
+    });
+  }
+  fxDD.trigger.addEventListener('click', function(){ syncFxMenu(); }, { capture: true });
+  toolbar.appendChild(fxDD.dd);
+
+  // Keep symbol label in sync when chartSymbol changes / openAnalysis is used elsewhere
+  var symLabel = document.getElementById('chartSymbol');
+  if (symLabel && window.MutationObserver) {
+    var mo = new MutationObserver(function(){
+      var t = (symLabel.textContent || '').replace('—','').trim();
+      if (t) { window.__activeChartSymbol = t; setTriggerLabel(symDD.trigger, svgSearch(), t); }
+    });
+    mo.observe(symLabel, { childList:true, characterData:true, subtree:true });
+  }
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#chartToolbar .dd-item')) closeAll();
+  });
+})();
+
 </script>
 </body>
 </html>
