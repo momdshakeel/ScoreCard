@@ -397,10 +397,12 @@
       <span class="stage-badge stage-unknown" id="chartRSRating">RS Rating —</span>
       <span class="chart-symbol" id="chartSymbol">—</span>
       <span class="tf-label">Chart type:</span>
-      <button class="tf-btn active" data-type="hlc">HLC Bar</button>
-      <button class="tf-btn" data-type="ohlc">OHLC Bar</button>
-      <button class="tf-btn" data-type="candle">Candles</button>
-      <button class="tf-btn" data-type="line">Line</button>
+      <select id="chartTypeSelect" class="sub-select">
+        <option value="hlc" selected>HLC Bar</option>
+        <option value="ohlc">OHLC Bar</option>
+        <option value="candle">Candles</option>
+        <option value="line">Line</option>
+      </select>
       <span class="tf-label">Sub-indicator:</span>
       <select id="subIndicator" class="sub-select">
         <option value="none">None</option>
@@ -1745,14 +1747,14 @@
       renderChart();
     });
   });
-  document.querySelectorAll('.tf-btn[data-type]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tf-btn[data-type]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      chartType = btn.dataset.type;
+  const chartTypeSel = document.getElementById('chartTypeSelect');
+  if (chartTypeSel) {
+    chartTypeSel.value = chartType || 'hlc';
+    chartTypeSel.addEventListener('change', () => {
+      chartType = chartTypeSel.value;
       rebuildChart();
     });
-  });
+  }
   ['ovEMA10','ovEMA20','ovEMA50','ovEMA200','ovSMA150','ovSMA200','ovRS','ovATR','ovVol','ovCross','ovVCP','ovPattern'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('change', renderChart);
