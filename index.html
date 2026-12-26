@@ -184,7 +184,7 @@
   #chartPopup .pp-badge.hvy { background:#2962FF; color:#fff; }
   #chartPopup .pp-badge.hvq { background:#00B0FF; color:#fff; }
 </style>
-<link rel="stylesheet" href="dashboard.css?v=8" />
+<link rel="stylesheet" href="dashboard.css?v=9" />
 </head>
 <body>
 <div class="container" id="app">
@@ -384,6 +384,8 @@
     <h3 style="color:#102a4b;"><i class="fas fa-chart-area" style="color:#1a6ed8;"></i> 5-Year Price Chart with Indicators</h3>
 
     <div id="chartToolbar" class="toolbar" aria-label="Chart toolbar">
+      <button id="openFundamentalsBtn" class="tf-btn" type="button" aria-haspopup="dialog" style="padding:4px 8px;font-size:.78rem;">Fundamentals</button>
+      <span class="sep"></span>
       <span class="stage-badge stage-unknown" id="chartRSRating">RS Rating —</span>
       <span class="chart-symbol" id="chartSymbol">—</span>
       <span class="sep"></span>
@@ -419,6 +421,7 @@
       <label class="ov-toggle"><input type="checkbox" id="ovEMA20" checked><span class="swatch" style="background:#f39c12"></span>EMA 20</label>
       <label class="ov-toggle"><input type="checkbox" id="ovEMA50" checked><span class="swatch" style="background:#16a085"></span>EMA 50</label>
       <label class="ov-toggle"><input type="checkbox" id="ovSMA150"><span class="swatch" style="background:#d68910"></span>150 SMA</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovSMA200"><span class="swatch" style="background:#e57373"></span>200 SMA</label>
       <label class="ov-toggle"><input type="checkbox" id="ovEMA200" checked><span class="swatch" style="background:#8e44ad"></span>EMA 200</label>
       <label class="ov-toggle"><input type="checkbox" id="ovRS"><span class="swatch" style="background:#1a5276"></span>RS vs Total Market</label>
       <label class="ov-toggle"><input type="checkbox" id="ovATR"><span class="swatch" style="background:#e67e22;border-style:dashed"></span>ATR Bands</label>
@@ -2540,15 +2543,17 @@
   function svgCandles() { return '<svg viewBox="0 0 24 24"><path d="M7 6h3v6H7zM8.5 4v2M8.5 12v3"/><path d="M14 12h3v6h-3zM15.5 8v4M15.5 18v2"/></svg>'; }
   function svgFx() { return '<span class="fx">f<sub>x</sub></span>'; }
 
+  // Wire visible fundamentals button to existing hidden one
+  var fundBtn = document.getElementById('openFundamentalsBtn');
+  var fundHidden = document.getElementById('openFundamentals');
+  if (fundBtn && fundHidden) fundBtn.addEventListener('click', function(e){ e.preventDefault(); fundHidden.click(); });
+
   var rangeSel = document.getElementById('rangeSelect');
   var intervalSel = document.getElementById('intervalSelect');
   var chartTypeSel = document.getElementById('chartTypeSelect');
   var subSel = document.getElementById('subIndicator');
 
-  function closeAll() {
-    var open = toolbar.querySelectorAll('.dd-item.open');
-    for (var i = 0; i < open.length; i++) open[i].classList.remove('open');
-  }
+
 
   function makeSep() {
     var s = document.createElement('span');
@@ -2558,6 +2563,25 @@
 
   function setTriggerLabel(trigger, iconHtml, label) {
     trigger.innerHTML = (iconHtml || '') + '<span class="dd-label">' + label + '</span>';
+  }
+
+  function positionMenu(trigger, menu) {
+    var r = trigger.getBoundingClientRect();
+    var left = Math.max(6, Math.min(r.left, window.innerWidth - 220));
+    menu.style.position = 'fixed';
+    menu.style.left = left + 'px';
+    menu.style.top = (r.bottom + 6) + 'px';
+    menu.style.minWidth = Math.max(160, r.width) + 'px';
+    menu.style.zIndex = '2000';
+  }
+
+  function closeAll() {
+    var open = toolbar.querySelectorAll('.dd-item.open');
+    for (var i = 0; i < open.length; i++) {
+      open[i].classList.remove('open');
+      var m = open[i]._menu;
+      if (m) m.style.display = 'none';
+    }
   }
 
   function buildDropdown(config) {
@@ -2570,17 +2594,33 @@
     setTriggerLabel(trigger, config.icon || '', config.label || '');
     var menu = document.createElement('div');
     menu.className = 'dropdown-menu';
+    menu.style.display = 'none';
     dd.appendChild(trigger);
-    dd.appendChild(menu);
+    document.body.appendChild(menu); // avoid clipping by toolbar overflow
+    dd._menu = menu;
     trigger.addEventListener('click', function (e) {
       e.stopPropagation();
       var wasOpen = dd.classList.contains('open');
       closeAll();
-      if (!wasOpen) dd.classList.add('open');
-      if (config.onOpen) config.onOpen(menu, trigger, dd);
+      if (!wasOpen) {
+        dd.classList.add('open');
+        menu.style.display = 'block';
+        positionMenu(trigger, menu);
+        if (config.onOpen) config.onOpen(menu, trigger, dd);
+        positionMenu(trigger, menu);
+      }
     });
     return { dd: dd, trigger: trigger, menu: menu };
   }
+
+  window.addEventListener('resize', function(){
+    var open = toolbar.querySelectorAll('.dd-item.open');
+    for (var i=0;i<open.length;i++){ var t=open[i].querySelector('.dd-trigger'); var m=open[i]._menu; if(t&&m) positionMenu(t,m); }
+  });
+  window.addEventListener('scroll', function(){
+    var open = toolbar.querySelectorAll('.dd-item.open');
+    for (var i=0;i<open.length;i++){ var t=open[i].querySelector('.dd-trigger'); var m=open[i]._menu; if(t&&m) positionMenu(t,m); }
+  }, true);
 
   function syncSelectMenu(menu, selectEl, labelPrefix) {
     menu.innerHTML = '';
@@ -2733,13 +2773,15 @@
   if (symLabel && window.MutationObserver) {
     var mo = new MutationObserver(function(){
       var t = (symLabel.textContent || '').replace('—','').trim();
-      if (t) { window.__activeChartSymbol = t; setTriggerLabel(symDD.trigger, svgSearch(), t); }
+      if (t) { var shortSym = t.split(' · ')[0].trim(); window.__activeChartSymbol = shortSym; setTriggerLabel(symDD.trigger, svgSearch(), shortSym); }
     });
     mo.observe(symLabel, { childList:true, characterData:true, subtree:true });
   }
 
   document.addEventListener('click', function (e) {
-    if (!e.target.closest('#chartToolbar .dd-item')) closeAll();
+    if (e.target.closest('#chartToolbar .dd-item')) return;
+    if (e.target.closest('.dropdown-menu')) return;
+    closeAll();
   });
 })();
 
