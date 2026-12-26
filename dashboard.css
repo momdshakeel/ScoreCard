@@ -40,7 +40,7 @@ body { padding:clamp(8px,2vw,28px); color:var(--ink); }
 .search-card, .checklist-section, .analytics-card, .chart-wrap, .vcp-info,
 .score-panel, .search-input, .tf-btn, .sub-select { border-radius:10px; }
 .tab-nav { gap:2px; margin-bottom:18px; }
-.tab-btn { padding:10px 16px; }
+.tab-btn { padding:6px 10px; font-size:.8rem; line-height:1.2; }
 .dash-button, .dash-filters input, .dash-filters select, .preset-save input {
   font:inherit; font-size:.85rem; border:1px solid var(--line); border-radius:8px;
   background:var(--surface); color:var(--ink); padding:7px 10px;
