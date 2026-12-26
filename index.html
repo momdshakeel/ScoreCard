@@ -387,8 +387,7 @@
       <button id="openFundamentalsBtn" class="tf-btn" type="button" aria-haspopup="dialog" style="padding:4px 8px;font-size:.78rem;">Fundamentals</button>
       <span class="sep"></span>
       <span class="stage-badge stage-unknown" id="chartRSRating">RS Rating —</span>
-      <span class="chart-symbol" id="chartSymbol">—</span>
-      <span class="sep"></span>
+      <span id="chartSymbol" style="display:none">—</span>
     </div>
 
     <!-- Hidden legacy controls kept for existing chart logic -->
@@ -2649,43 +2648,103 @@
 
   // 1) Symbol search (scan result table symbols only)
   var symDD = buildDropdown({ id: 'symbols', icon: svgSearch(), label: (document.getElementById('chartSymbol') && document.getElementById('chartSymbol').textContent.replace('—','').trim()) || 'Symbol' });
-  function rebuildSymbolMenu() {
+  function getScanSymbols() {
     var syms = Array.prototype.slice.call(document.querySelectorAll('#scanTable tbody tr[data-sym]'))
-      .map(function (tr) { return tr.dataset.sym; })
+      .map(function (tr) { return (tr.dataset.sym || '').trim(); })
       .filter(Boolean);
-    // de-dup while preserving order
     var seen = {}; var uniq = [];
-    for (var i = 0; i < syms.length; i++) { if (!seen[syms[i]]) { seen[syms[i]] = true; uniq.push(syms[i]); } }
+    for (var i = 0; i < syms.length; i++) {
+      var k = syms[i].toUpperCase();
+      if (!seen[k]) { seen[k] = true; uniq.push(syms[i]); }
+    }
+    return uniq;
+  }
+
+  function rebuildSymbolMenu(filterText) {
+    var q = (filterText || '').trim().toUpperCase();
+    var syms = getScanSymbols();
+    var current = (window.__activeChartSymbol || '').toUpperCase();
     symDD.menu.innerHTML = '';
-    if (!uniq.length) {
+
+    var wrap = document.createElement('div');
+    wrap.style.padding = '6px 8px';
+    wrap.style.borderBottom = '1px solid var(--line)';
+    wrap.style.position = 'sticky';
+    wrap.style.top = '0';
+    wrap.style.background = 'var(--panel)';
+    var inp = document.createElement('input');
+    inp.type = 'text';
+    inp.placeholder = 'Search symbol...';
+    inp.value = filterText || '';
+    inp.style.width = '100%';
+    inp.style.boxSizing = 'border-box';
+    inp.style.padding = '6px 8px';
+    inp.style.border = '1px solid var(--line)';
+    inp.style.borderRadius = '4px';
+    inp.style.background = 'var(--soft)';
+    inp.style.color = 'var(--ink)';
+    inp.style.font = 'inherit';
+    inp.style.fontSize = '.78rem';
+    inp.addEventListener('click', function(e){ e.stopPropagation(); });
+    inp.addEventListener('keydown', function(e){ e.stopPropagation(); });
+    inp.addEventListener('input', function(){
+      var pos = inp.selectionStart;
+      rebuildSymbolMenu(inp.value);
+      var newInp = symDD.menu.querySelector('input');
+      if (newInp) { newInp.focus(); try { newInp.setSelectionRange(pos,pos); } catch(_){} }
+    });
+    wrap.appendChild(inp);
+    symDD.menu.appendChild(wrap);
+
+    var list = document.createElement('div');
+    list.style.maxHeight = '300px';
+    list.style.overflow = 'auto';
+
+    var filtered = syms.filter(function(s){
+      if (!q) return true;
+      var u = s.toUpperCase();
+      return u.indexOf(q) !== -1;
+    }).sort(function(a,b){
+      if (!q) return 0;
+      var au=a.toUpperCase(), bu=b.toUpperCase();
+      var as = au.indexOf(q) === 0 ? 0 : 1;
+      var bs = bu.indexOf(q) === 0 ? 0 : 1;
+      if (as !== bs) return as-bs;
+      if (au < bu) return -1;
+      if (au > bu) return 1;
+      return 0;
+    });
+
+    if (!filtered.length) {
       var empty = document.createElement('div');
       empty.className = 'dropdown-option';
       empty.style.cursor = 'default';
-      empty.textContent = 'No scan symbols';
-      symDD.menu.appendChild(empty);
-      return;
+      empty.textContent = q ? 'No match' : 'No scan symbols';
+      list.appendChild(empty);
+    } else {
+      for (var j = 0; j < filtered.length; j++) {
+        (function (sym) {
+          var row = document.createElement('div');
+          var sel = current && sym.toUpperCase() === current;
+          row.className = 'dropdown-option' + (sel ? ' selected' : '');
+          row.innerHTML = '<span>' + sym + '</span><span class="check">' + (sel ? '✓' : '') + '</span>';
+          row.addEventListener('click', function (e) {
+            e.stopPropagation();
+            window.__activeChartSymbol = sym;
+            setTriggerLabel(symDD.trigger, svgSearch(), sym);
+            closeAll();
+            if (window.ScanDashboard && typeof window.ScanDashboard.openAnalysis === 'function') {
+              window.ScanDashboard.openAnalysis(sym);
+            }
+          });
+          list.appendChild(row);
+        })(filtered[j]);
+      }
     }
-    var current = (window.__activeChartSymbol || '').toUpperCase();
-    for (var j = 0; j < uniq.length; j++) {
-      (function (sym) {
-        var row = document.createElement('div');
-        var sel = current && sym.toUpperCase() === current;
-        row.className = 'dropdown-option' + (sel ? ' selected' : '');
-        row.innerHTML = '<span>' + sym + '</span><span class="check">' + (sel ? '✓' : '') + '</span>';
-        row.addEventListener('click', function (e) {
-          e.stopPropagation();
-          window.__activeChartSymbol = sym;
-          setTriggerLabel(symDD.trigger, svgSearch(), sym);
-          closeAll();
-          if (window.ScanDashboard && typeof window.ScanDashboard.openAnalysis === 'function') {
-            window.ScanDashboard.openAnalysis(sym);
-          }
-        });
-        symDD.menu.appendChild(row);
-      })(uniq[j]);
-    }
+    symDD.menu.appendChild(list);
+    setTimeout(function(){ try { inp.focus(); } catch(_){} }, 0);
   }
-  symDD.trigger.addEventListener('click', function(){ rebuildSymbolMenu(); }, { capture: true });
+  symDD.trigger.addEventListener('click', function(){ rebuildSymbolMenu(''); }, { capture: true });
   toolbar.appendChild(symDD.dd);
   toolbar.appendChild(makeSep());
 
