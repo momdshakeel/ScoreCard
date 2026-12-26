@@ -383,7 +383,11 @@
   <div id="tab-chart" class="tab-content">
     <h3 style="color:#102a4b;"><i class="fas fa-chart-area" style="color:#1a6ed8;"></i> 5-Year Price Chart with Indicators</h3>
 
-    <div id="chartToolbar" class="toolbar" aria-label="Chart toolbar"></div>
+    <div id="chartToolbar" class="toolbar" aria-label="Chart toolbar">
+      <span class="stage-badge stage-unknown" id="chartRSRating">RS Rating —</span>
+      <span class="chart-symbol" id="chartSymbol">—</span>
+      <span class="sep"></span>
+    </div>
 
     <!-- Hidden legacy controls kept for existing chart logic -->
     <div id="legacyChartControls" class="legacy-controls" aria-hidden="true">
@@ -1594,7 +1598,7 @@
     ensureMainChart();
     if (!priceChart || !priceSeries) return;
     chartSymbolEl.textContent = chartSymbol + ' · ' + chartYears + 'Y · ' + chartInterval + ' · ' +
-      ({ hlc: 'HLC', ohlc: 'OHLC', candle: 'Candles', line: 'Line' }[chartType]);
+      ({ hlc: 'HLC', ohlc: 'OHLC', candle: 'Candles', bars: 'Bars', line: 'Line' }[chartType] || chartType);
     const cutoff = Date.now() - chartYears * 365.25 * 86400000;
     const priceData = [];
     const isLine = (chartType === 'line');

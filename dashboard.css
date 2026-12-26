@@ -376,7 +376,7 @@ html[data-theme="dark"] .mf-tag.exit { background: #4a2328; color: #f2a6ae; }
 /* Chart toolbar (sample-inspired, theme-aware) */
 #legacyChartControls { display:none !important; }
 .toolbar {
-  display:inline-flex;
+  display:flex;
   align-items:center;
   background:var(--panel);
   border:1px solid var(--line);
@@ -385,8 +385,7 @@ html[data-theme="dark"] .mf-tag.exit { background: #4a2328; color: #f2a6ae; }
   gap:2px;
   flex-wrap:nowrap;
   white-space:nowrap;
-  overflow-x:auto;
-  overflow-y:visible;
+  overflow:visible;
   user-select:none;
   position:relative;
   max-width:100%;
@@ -421,3 +420,5 @@ html[data-theme="dark"] .mf-tag.exit { background: #4a2328; color: #f2a6ae; }
 .dropdown-option.selected { color:var(--accent); font-weight:700; }
 .dropdown-option .check { width:14px; color:var(--accent); font-weight:700; flex:0 0 14px; }
 #chartToolbar .toolbar-note { margin-left:8px; font-size:.72rem; color:var(--muted); }
+#chartToolbar .chart-symbol { font-size:.74rem; padding:2px 8px; border-radius:6px; white-space:nowrap; color:var(--muted); }
+#chartToolbar .stage-badge { font-size:.7rem; padding:2px 6px; white-space:nowrap; }
