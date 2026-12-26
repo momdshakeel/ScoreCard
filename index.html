@@ -112,6 +112,9 @@
   .chart-legend { display:flex; gap:14px; margin-top:12px; padding:0 4px; font-size:.8rem; color:#4a6085; flex-wrap:wrap; }
   .chart-legend .lg { display:inline-flex; align-items:center; gap:5px; }
   .chart-legend .sw { width:14px; height:3px; border-radius:2px; display:inline-block; }
+  #weinsteinLegend { display:none; gap:14px; flex-wrap:wrap; align-items:center; }
+  #weinsteinLegend .lg { display:inline-flex; align-items:center; gap:5px; }
+  #weinsteinLegend .sw { width:12px; height:8px; border-radius:2px; display:inline-block; }
   .vol-legend { margin-top:8px; padding:0 4px; font-size:.78rem; color:#4a6085; line-height:1.6; }
   .vol-legend .pill { display:inline-block; padding:1px 8px; border-radius:12px; font-weight:700; margin-right:4px; font-size:.7rem; }
   .vol-legend .p-hve { background:#00E676; color:#000; }
@@ -427,6 +430,7 @@
       <label class="ov-toggle"><input type="checkbox" id="ovCross" checked><span class="swatch" style="background:#1f9d55"></span>EMA Cross markers</label>
       <label class="ov-toggle"><input type="checkbox" id="ovVCP" checked><span class="swatch" style="background:#2ecc71"></span>Base/Pivot</label>
       <label class="ov-toggle"><input type="checkbox" id="ovPattern" checked><span class="swatch" style="background:#c0392b;border-style:dashed"></span>VCP pivot</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovWeinstein"><span class="swatch" style="background:linear-gradient(135deg,#008000 0 25%,#ff9800 25% 50%,#f23645 50% 75%,#90ee90 75% 100%)"></span>Weinstein Stage Analysis</label>
     </div>
 
     <p id="intervalNote" class="scan-note" hidden>Indicators use the selected interval. Longer averages require enough bars. Base and VCP signals use daily data.</p>
@@ -459,6 +463,14 @@
     </div>
 
     <div class="vol-legend" id="volLegend"></div>
+
+    <div class="vol-legend" id="weinsteinLegend" style="display:none;">
+      <span class="lg"><span class="sw" style="background:#008000;"></span>Stage 2 · Advancing</span>
+      <span class="lg"><span class="sw" style="background:#ff9800;"></span>Stage 3 · Topping</span>
+      <span class="lg"><span class="sw" style="background:#f23645;"></span>Stage 4 · Declining</span>
+      <span class="lg"><span class="sw" style="background:#90ee90;"></span>Stage 1 · Basing</span>
+      <span class="lg" id="weinsteinMaLegend"><span class="sw" style="background:#5c6f88;"></span>Weekly 30 SMA</span>
+    </div>
 
     <div id="vcpInfo" class="vcp-info" style="display:none;">
       <h4><i class="fas fa-layer-group" style="color:#1a6ed8;"></i> Minervini Trend Template + Base / Pivot / Breakout</h4>
@@ -1192,6 +1204,15 @@
   }
   document.addEventListener('dashboard-theme-changed', () => {
     for (const chart of [priceChart, subChart]) if (chart) chart.applyOptions(chartColors());
+    const wOn = document.getElementById('ovWeinstein') && document.getElementById('ovWeinstein').checked;
+    if (wOn && priceChart && priceSeries) {
+      applyWeinsteinMainStyle(true);
+      const dark = document.documentElement.dataset.theme === 'dark';
+      const maColor = dark ? '#ffffff' : '#5c6f88';
+      if (weinsteinMaSeries) weinsteinMaSeries.applyOptions({ color: maColor });
+      const sw = document.querySelector('#weinsteinMaLegend .sw');
+      if (sw) sw.style.background = maColor;
+    }
   });
   let priceSeries = null;
   let ema10Series = null, ema20Series = null, ema50Series = null, ema200Series = null;
@@ -1205,6 +1226,16 @@
   let vcpSeries = [];
   let lastBaseInfo = null;
   let lastPatterns = null, patternSeries = null;
+  // Weinstein Stage Analysis (multi-series candle coloring, default OFF)
+  const WEINSTEIN_STAGES = {
+    stage2: { name: 'Stage 2', color: '#008000' },
+    stage3: { name: 'Stage 3', color: '#ff9800' },
+    stage4: { name: 'Stage 4', color: '#f23645' },
+    stage1: { name: 'Stage 1', color: '#90ee90' }
+  };
+  const WEINSTEIN_MA_LEN = 30, WEINSTEIN_RANGE_PCT = 5;
+  let weinsteinSeries = [], weinsteinMaSeries = null;
+  let weinsteinColorMap = null, weinsteinMaMap = null;
   let popupCache = { ema10:null, ema20:null, ema50:null, ema200:null,
                      sma150:null, sma200:null, rsRatio:null, rsMax52:null,
                      volMil:null, rows:null };
@@ -1247,6 +1278,172 @@
       color: '#2962ff', lineWidth: 2,
       priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: true
     });
+  }
+
+  // Weinstein Stage Analysis — ported from the TradingView script:
+  // 30-week SMA, 5% band, state machine (Stage 2 green / Stage 3 orange /
+  // Stage 4 red / Stage 1 light green), constant forward-fill to view bars,
+  // plus the linearly interpolated weekly MA line.
+  function weinsteinBaseOptions(type) {
+    if (type === 'candle') return {
+      upColor: '#26a69a', downColor: '#ef5350',
+      borderUpColor: '#26a69a', borderDownColor: '#ef5350',
+      wickUpColor: '#26a69a', wickDownColor: '#ef5350'
+    };
+    if (type === 'bars') return { upColor: '#26a69a', downColor: '#ef5350', openVisible: true, thinBars: true };
+    if (type === 'ohlc') return { upColor: '#26a69a', downColor: '#ef5350', openVisible: true, thinBars: false };
+    if (type === 'hlc') return { upColor: '#26a69a', downColor: '#ef5350', openVisible: false, thinBars: false };
+    return { color: '#2962ff', lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: true };
+  }
+
+  function weinsteinSeriesOptions(type, color) {
+    if (type === 'candle') return {
+      upColor: color, downColor: color,
+      borderUpColor: color, borderDownColor: color,
+      wickUpColor: color, wickDownColor: color
+    };
+    if (type === 'bars' || type === 'ohlc' || type === 'hlc') return {
+      upColor: color, downColor: color,
+      openVisible: type !== 'hlc', thinBars: type === 'bars'
+    };
+    return { color, lineWidth: 2 };
+  }
+
+  function addWeinsteinSeries(type, opts) {
+    const common = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
+    if (type === 'candle') return priceChart.addCandlestickSeries({ ...opts, ...common });
+    if (type === 'hlc' || type === 'ohlc' || type === 'bars') return priceChart.addBarSeries({ ...opts, ...common });
+    return priceChart.addLineSeries({ ...opts, ...common });
+  }
+
+  function applyWeinsteinMainStyle(on) {
+    if (!priceSeries) return;
+    if (!on) { priceSeries.applyOptions(weinsteinBaseOptions(chartType)); return; }
+    const bg = chartColors().layout.background.color;
+    if (chartType === 'line') priceSeries.applyOptions({ color: bg });
+    else if (chartType === 'candle') priceSeries.applyOptions({
+      upColor: bg, downColor: bg, borderUpColor: bg, borderDownColor: bg,
+      wickUpColor: bg, wickDownColor: bg
+    });
+    else priceSeries.applyOptions({ upColor: bg, downColor: bg });
+  }
+
+  function clearWeinsteinSeries() {
+    if (priceChart) {
+      for (const s of weinsteinSeries) { try { priceChart.removeSeries(s); } catch (e) {} }
+      if (weinsteinMaSeries) { try { priceChart.removeSeries(weinsteinMaSeries); } catch (e) {} }
+    }
+    weinsteinSeries = [];
+    weinsteinMaSeries = null;
+    weinsteinColorMap = null;
+    weinsteinMaMap = null;
+    const wl = document.getElementById('weinsteinLegend');
+    if (wl) wl.style.display = 'none';
+  }
+
+  function computeWeinsteinIndicator() {
+    if (!lastRows || !viewRows || !window.ChartTimeframes) return null;
+    const weekly = window.ChartTimeframes.aggregate(lastRows, 'W').rows;
+    const n = weekly.length;
+    if (n < 2) return null;
+    const ma = new Array(n).fill(null);
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      sum += weekly[i].c;
+      if (i >= WEINSTEIN_MA_LEN) sum -= weekly[i - WEINSTEIN_MA_LEN].c;
+      if (i >= WEINSTEIN_MA_LEN - 1) ma[i] = sum / WEINSTEIN_MA_LEN;
+    }
+    const weeklyColors = new Array(n).fill(null);
+    let trend = '';
+    for (let i = 0; i < n; i++) {
+      const w = weekly[i], m = ma[i], pm = i > 0 ? ma[i - 1] : null;
+      if (m == null || pm == null) { weeklyColors[i] = weeklyColors[i - 1] || null; continue; }
+      const band = m * (WEINSTEIN_RANGE_PCT / 100);
+      const bodyLow = Math.min(w.o, w.c), bodyHigh = Math.max(w.o, w.c);
+      if (bodyLow > m + band && pm < m) { trend = 'upward'; weeklyColors[i] = 'stage2'; }
+      else if (bodyHigh < m - band && pm > m) { trend = 'downward'; weeklyColors[i] = 'stage4'; }
+      else if (trend === 'upward') weeklyColors[i] = 'stage3';
+      else if (trend === 'downward') weeklyColors[i] = 'stage1';
+      else weeklyColors[i] = null;
+    }
+    // land_points_onto_series(..., 'le') + interpolate_sparse_series(..., 'constant' / 'linear')
+    const colors = new Array(viewRows.length).fill(null);
+    const maView = new Array(viewRows.length).fill(null);
+    let wi = 0;
+    for (let i = 0; i < viewRows.length; i++) {
+      const t = viewRows[i].t;
+      while (wi + 1 < n && weekly[wi + 1].t <= t) wi++;
+      if (weekly[wi].t <= t) {
+        colors[i] = weeklyColors[wi];
+        if (ma[wi] != null) {
+          let next = wi + 1;
+          while (next < n && weekly[next].t <= t) next++;
+          if (next < n && ma[next] != null && weekly[next].t > weekly[wi].t) {
+            const f = Math.min(1, Math.max(0, (t - weekly[wi].t) / (weekly[next].t - weekly[wi].t)));
+            maView[i] = ma[wi] + (ma[next] - ma[wi]) * f;
+          } else maView[i] = ma[wi];
+        }
+      }
+    }
+    return { colors, ma: maView };
+  }
+
+  function renderWeinsteinOverlay(priceData, cutoff) {
+    clearWeinsteinSeries();
+    const toggle = document.getElementById('ovWeinstein');
+    const on = !!(toggle && toggle.checked);
+    applyWeinsteinMainStyle(on);
+    if (!on) return;
+    const w = computeWeinsteinIndicator();
+    if (!w) return;
+    weinsteinColorMap = w.colors;
+    weinsteinMaMap = w.ma;
+    const isLine = (chartType === 'line');
+    const groups = { default: [] };
+    for (const k of Object.keys(WEINSTEIN_STAGES)) groups[k] = [];
+    const allTimes = [];
+    for (let i = 0; i < viewRows.length; i++) {
+      const r = viewRows[i];
+      if (r.t < cutoff) continue;
+      const time = Math.floor(r.t / 1000);
+      allTimes.push(time);
+      const pt = isLine ? { time, value: r.c } : { time, open: r.o, high: r.h, low: r.l, close: r.c };
+      const key = (w.colors[i] && groups[w.colors[i]]) ? w.colors[i] : 'default';
+      groups[key].push(pt);
+    }
+    // One series per stage color, with whitespace { time } gaps elsewhere.
+    for (const key of ['default', 'stage2', 'stage3', 'stage4', 'stage1']) {
+      const byTime = new Map(groups[key].map(p => [p.time, p]));
+      const seriesData = allTimes.map(t => byTime.get(t) || { time: t });
+      if (!byTime.size) continue;
+      const opts = key === 'default'
+        ? weinsteinBaseOptions(chartType)
+        : weinsteinSeriesOptions(chartType, WEINSTEIN_STAGES[key].color);
+      const s = addWeinsteinSeries(chartType, opts);
+      s.setData(seriesData);
+      weinsteinSeries.push(s);
+    }
+    const maData = [];
+    for (let i = 0; i < viewRows.length; i++) {
+      const r = viewRows[i];
+      if (r.t < cutoff) continue;
+      const v = w.ma[i];
+      if (v == null || !isFinite(v)) continue;
+      maData.push({ time: Math.floor(r.t / 1000), value: v });
+    }
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const maColor = dark ? '#ffffff' : '#5c6f88';
+    if (maData.length) {
+      weinsteinMaSeries = priceChart.addLineSeries({
+        color: maColor, lineWidth: 1,
+        crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false
+      });
+      weinsteinMaSeries.setData(maData);
+    }
+    const wl = document.getElementById('weinsteinLegend');
+    if (wl) wl.style.display = 'flex';
+    const sw = document.querySelector('#weinsteinMaLegend .sw');
+    if (sw) sw.style.background = maColor;
   }
 
   function ensureMainChart() {
@@ -1305,6 +1502,8 @@
     ema10Series = ema20Series = ema50Series = ema200Series = null;
     sma150Series = sma200Series = rsSeries = null;
     atrUpperSeries = atrLowerSeries = volumeSeries = volMaSeries = null;
+    weinsteinSeries = []; weinsteinMaSeries = null;
+    weinsteinColorMap = null; weinsteinMaMap = null;
     vcpSeries = [];
     renderChart();
   }
@@ -1554,6 +1753,15 @@
       rows.push(popupRowHTML('Volume', formatIndianVolume(r.v), color, badge));
       if (vm.ma50[idx] != null) rows.push(popupRowHTML('Vol MA 50', formatIndianVolume(vm.ma50[idx]), '#ffeb3b'));
     }
+    const wToggle = document.getElementById('ovWeinstein');
+    if (wToggle && wToggle.checked && weinsteinColorMap) {
+      const st = WEINSTEIN_STAGES[weinsteinColorMap[idx]];
+      if (st) rows.push(popupRowHTML('Weinstein', st.name, st.color));
+      if (weinsteinMaMap && weinsteinMaMap[idx] != null) {
+        const maColor = document.documentElement.dataset.theme === 'dark' ? '#ffffff' : '#5c6f88';
+        rows.push(popupRowHTML('Weekly 30 SMA', weinsteinMaMap[idx].toFixed(2), maColor));
+      }
+    }
 
     if (!rows.length) { popup.style.display = 'none'; return; }
 
@@ -1611,6 +1819,7 @@
       else priceData.push({ time, open: r.o, high: r.h, low: r.l, close: r.c });
     }
     priceSeries.setData(priceData);
+    renderWeinsteinOverlay(priceData, cutoff);
     setIfChecked('ovEMA10',  ema10Series,  viewSeries.ema10,  cutoff);
     setIfChecked('ovEMA20',  ema20Series,  viewSeries.ema20,  cutoff);
     setIfChecked('ovEMA50',  ema50Series,  viewSeries.ema50,  cutoff);
@@ -1764,7 +1973,7 @@
       rebuildChart();
     });
   }
-  ['ovEMA10','ovEMA20','ovEMA50','ovEMA200','ovSMA150','ovSMA200','ovRS','ovATR','ovVol','ovCross','ovVCP','ovPattern'].forEach(id => {
+  ['ovEMA10','ovEMA20','ovEMA50','ovEMA200','ovSMA150','ovSMA200','ovRS','ovATR','ovVol','ovCross','ovVCP','ovPattern','ovWeinstein'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('change', renderChart);
   });
@@ -2793,12 +3002,13 @@
     { id: 'ovCross', label: 'EMA Cross Marker' },
     { id: 'ovVCP', label: 'Base/Pivot' },
     { id: 'ovPattern', label: 'VCP pivot' },
+    { id: 'ovWeinstein', label: 'Weinstein Stage Analysis' },
     { id: 'sub:rsi', label: 'RSI', sub: 'rsi' },
     { id: 'sub:mfi', label: 'MFI', sub: 'mfi' },
     { id: 'sub:macd', label: 'MACD', sub: 'macd' }
   ];
   // Defaults requested
-  var defaultOn = { ovEMA10:true, ovEMA20:true, ovEMA50:true, ovEMA200:true, ovVol:true, ovCross:true, ovVCP:true, ovPattern:true, ovSMA150:false, ovRS:false, ovATR:false };
+  var defaultOn = { ovEMA10:true, ovEMA20:true, ovEMA50:true, ovEMA200:true, ovVol:true, ovCross:true, ovVCP:true, ovPattern:true, ovSMA150:false, ovRS:false, ovATR:false, ovWeinstein:false };
   overlayItems.forEach(function(it){
     if (it.id.indexOf('sub:') === 0) return;
     var el = document.getElementById(it.id);
