@@ -337,25 +337,26 @@ html[data-theme="dark"] .mf-tag.exit { background: #4a2328; color: #f2a6ae; }
 #tab-chart > h3 { font-size:.95rem !important; margin:0 0 6px !important; line-height:1.2; }
 #tab-chart > h3 i { font-size:.85rem; }
 #tab-chart .chart-controls {
-  display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px;
+  display:flex; align-items:center; flex-wrap:nowrap; gap:4px 6px;
   margin:0 0 4px !important; padding:4px 6px !important;
   background:var(--panel); border:1px solid var(--line); border-radius:8px;
+  overflow-x:auto;
 }
-#tab-chart .chart-controls .tf-label { font-size:.72rem !important; font-weight:700; margin:0 2px 0 4px !important; white-space:nowrap; }
-#tab-chart .chart-controls .tf-btn { padding:3px 9px !important; font-size:.74rem !important; border-radius:6px !important; line-height:1.35; }
+#tab-chart .chart-controls .tf-label { font-size:.68rem !important; font-weight:700; margin:0 2px 0 4px !important; white-space:nowrap; }
+#tab-chart .chart-controls .tf-btn { padding:2px 6px !important; font-size:.7rem !important; border-radius:6px !important; line-height:1.35; }
 #tab-chart .chart-controls .tf-btn.active { background:#1a6ed8; border-color:#1a6ed8; color:#fff; }
 #tab-chart .chart-controls .chart-symbol {
-  margin-left:auto !important; font-size:.74rem !important; padding:3px 9px !important;
+  margin-left:auto !important; font-size:.7rem !important; padding:2px 6px !important;
   border-radius:6px !important; white-space:nowrap;
 }
-#tab-chart .chart-controls .stage-badge { font-size:.7rem; padding:2px 6px; }
+#tab-chart .chart-controls .stage-badge { font-size:.66rem; padding:2px 5px; }
 #tab-chart .chart-controls .ov-toggle {
-  font-size:.7rem !important; padding:2px 7px !important; border-radius:6px !important;
-  gap:3px !important; background:transparent; border-color:transparent;
+  font-size:.66rem !important; padding:2px 6px !important; border-radius:6px !important;
+  gap:2px !important; background:transparent; border-color:transparent;
 }
 #tab-chart .chart-controls .ov-toggle .swatch { width:9px; height:9px; }
 #tab-chart .chart-controls .sub-select {
-  padding:3px 7px !important; font-size:.74rem !important; border-radius:6px !important;
+  padding:2px 6px !important; font-size:.7rem !important; border-radius:6px !important;
 }
 #tab-chart #intervalNote { margin:2px 0 4px; font-size:.72rem; }
 #tab-chart .chart-wrap { padding:8px !important; }

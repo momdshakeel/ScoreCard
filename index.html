@@ -386,14 +386,18 @@
     <div class="chart-controls">
       <button id="openFundamentals" class="tf-btn" type="button" aria-haspopup="dialog">Fundamentals</button>
       <span class="tf-label">Range:</span>
-      <button class="tf-btn active" data-years="5">5Y</button>
-      <button class="tf-btn" data-years="3">3Y</button>
-      <button class="tf-btn" data-years="2">2Y</button>
-      <button class="tf-btn" data-years="1">1Y</button>
+      <select id="rangeSelect" class="sub-select">
+        <option value="5" selected>5Y</option>
+        <option value="3">3Y</option>
+        <option value="2">2Y</option>
+        <option value="1">1Y</option>
+      </select>
       <span class="tf-label">Interval:</span>
-      <button class="tf-btn active" data-interval="D" aria-pressed="true" aria-label="Daily" title="Daily">D</button>
-      <button class="tf-btn" data-interval="W" aria-pressed="false" aria-label="Weekly" title="Weekly">W</button>
-      <button class="tf-btn" data-interval="M" aria-pressed="false" aria-label="Monthly" title="Monthly">M</button>
+      <select id="intervalSelect" class="sub-select">
+        <option value="D" selected>D</option>
+        <option value="W">W</option>
+        <option value="M">M</option>
+      </select>
       <span class="stage-badge stage-unknown" id="chartRSRating">RS Rating —</span>
       <span class="chart-symbol" id="chartSymbol">—</span>
       <span class="tf-label">Chart type:</span>
@@ -1732,25 +1736,23 @@
     subChart.timeScale().subscribeVisibleLogicalRangeChange(subChart._syncH);
   }
 
-  document.querySelectorAll('.tf-btn[data-years]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tf-btn[data-years]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      chartYears = parseInt(btn.dataset.years, 10);
+    const rangeSel = document.getElementById('rangeSelect');
+  if (rangeSel) {
+    rangeSel.value = String(chartYears || 5);
+    rangeSel.addEventListener('change', () => {
+      chartYears = parseInt(rangeSel.value, 10);
       renderChart();
     });
-  });
-  document.querySelectorAll('.tf-btn[data-interval]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tf-btn[data-interval]').forEach(b => {
-        b.classList.toggle('active', b === btn);
-        b.setAttribute('aria-pressed', String(b === btn));
-      });
-      chartInterval = btn.dataset.interval;
+  }
+  const intervalSel = document.getElementById('intervalSelect');
+  if (intervalSel) {
+    intervalSel.value = chartInterval || 'D';
+    intervalSel.addEventListener('change', () => {
+      chartInterval = intervalSel.value;
       document.getElementById('intervalNote').hidden = chartInterval === 'D';
       renderChart();
     });
-  });
+  }
   const chartTypeSel = document.getElementById('chartTypeSelect');
   if (chartTypeSel) {
     chartTypeSel.value = chartType || 'hlc';
