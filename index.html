@@ -384,10 +384,9 @@
     <h3 style="color:#102a4b;"><i class="fas fa-chart-area" style="color:#1a6ed8;"></i> 5-Year Price Chart with Indicators</h3>
 
     <div id="chartToolbar" class="toolbar" aria-label="Chart toolbar">
-      <button id="openFundamentalsBtn" class="tf-btn" type="button" aria-haspopup="dialog" style="padding:4px 8px;font-size:.78rem;">Fundamentals</button>
-      <span class="sep"></span>
-      <span class="stage-badge stage-unknown" id="chartRSRating">RS Rating —</span>
       <span id="chartSymbol" style="display:none">—</span>
+      <span class="stage-badge stage-unknown" id="chartRSRating">RS Rating —</span>
+      <button id="openFundamentalsBtn" class="tf-btn" type="button" aria-haspopup="dialog" style="padding:4px 8px;font-size:.78rem;margin-left:auto;">Fundamentals</button>
     </div>
 
     <!-- Hidden legacy controls kept for existing chart logic -->
@@ -2219,7 +2218,9 @@
         popupCache.rsRatio = totalMarketRows ? rsLine.ratios : null;
         popupCache.rsMax52 = totalMarketRows ? rsLine.max52 : null;
         const rating = savedRSRating(chartSymbol, rows);
-        document.getElementById('chartRSRating').textContent = 'RS Rating ' + (rating ?? '—');
+        const rsEl = document.getElementById('chartRSRating');
+        rsEl.textContent = 'RS Rating ' + (rating ?? '—');
+        rsEl.className = 'stage-badge stage-' + (rating == null ? 'unknown' : (rating >= 80 ? '2' : (rating < 50 ? '4' : '1')));
         document.getElementById('ovRS').title = totalMarketRows ? 'Nifty Total Market · normalized to 100' : 'Benchmark unavailable. Check Worker deployment.';
         lastBaseInfo = detectBase(rows, benchmarkCloses, benchmarkRows);
         lastPatterns = window.NSEPatterns.analyzePatterns(rows, lastBaseInfo);
@@ -2745,6 +2746,11 @@
     setTimeout(function(){ try { inp.focus(); } catch(_){} }, 0);
   }
   symDD.trigger.addEventListener('click', function(){ rebuildSymbolMenu(''); }, { capture: true });
+  var fundBtn = document.getElementById('openFundamentalsBtn');
+  var rsBadge = document.getElementById('chartRSRating');
+  if (fundBtn) fundBtn.remove();
+  if (rsBadge) rsBadge.remove();
+
   toolbar.appendChild(symDD.dd);
   toolbar.appendChild(makeSep());
 
@@ -2826,6 +2832,14 @@
   }
   fxDD.trigger.addEventListener('click', function(){ syncFxMenu(); }, { capture: true });
   toolbar.appendChild(fxDD.dd);
+  toolbar.appendChild(makeSep());
+
+  // 7) RS Rating + 8) Fundamentals (reordered to end)
+  if (rsBadge) toolbar.appendChild(rsBadge);
+  if (fundBtn) {
+    fundBtn.style.marginLeft = '0';
+    toolbar.appendChild(fundBtn);
+  }
 
   // Keep symbol label in sync when chartSymbol changes / openAnalysis is used elsewhere
   var symLabel = document.getElementById('chartSymbol');
