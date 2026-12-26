@@ -361,3 +361,12 @@ html[data-theme="dark"] .mf-tag.exit { background: #4a2328; color: #f2a6ae; }
 #tab-chart .chart-wrap { padding:8px !important; }
 #tab-chart .chart-legend { margin-top:6px; font-size:.74rem; }
 #tab-chart .vol-legend { margin-top:4px; font-size:.72rem; }
+
+/* Chart overlay menu: items open in a 2-column grid */
+#tab-chart .overlay-details .chart-controls {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:4px 12px;
+  padding:8px;
+}
+#tab-chart .overlay-details .chart-controls .ov-toggle { justify-content:flex-start; white-space:nowrap; }

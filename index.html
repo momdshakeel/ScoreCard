@@ -396,16 +396,12 @@
       <button class="tf-btn" data-interval="M" aria-pressed="false" aria-label="Monthly" title="Monthly">M</button>
       <span class="stage-badge stage-unknown" id="chartRSRating">RS Rating —</span>
       <span class="chart-symbol" id="chartSymbol">—</span>
-    </div>
-    <p id="intervalNote" class="scan-note" hidden>Indicators use the selected interval. Longer averages require enough bars. Base and VCP signals use daily data.</p>
-
-    <div class="chart-controls">
       <span class="tf-label">Chart type:</span>
       <button class="tf-btn active" data-type="hlc">HLC Bar</button>
       <button class="tf-btn" data-type="ohlc">OHLC Bar</button>
       <button class="tf-btn" data-type="candle">Candles</button>
       <button class="tf-btn" data-type="line">Line</button>
-      <span class="tf-label" style="margin-left:10px;">Sub-indicator:</span>
+      <span class="tf-label">Sub-indicator:</span>
       <select id="subIndicator" class="sub-select">
         <option value="none">None</option>
         <option value="rsi">RSI (14)</option>
@@ -413,9 +409,9 @@
         <option value="macd">MACD (12,26,9)</option>
       </select>
     </div>
+    <p id="intervalNote" class="scan-note" hidden>Indicators use the selected interval. Longer averages require enough bars. Base and VCP signals use daily data.</p>
 
     <div class="chart-controls">
-      <span class="tf-label">Chart overlays:</span>
       <label class="ov-toggle"><input type="checkbox" id="ovEMA10" checked><span class="swatch" style="background:#00bcd4;"></span> EMA 10</label>
       <label class="ov-toggle"><input type="checkbox" id="ovEMA20" checked><span class="swatch" style="background:#e91e63;"></span> EMA 20</label>
       <label class="ov-toggle"><input type="checkbox" id="ovEMA50" checked><span class="swatch" style="background:#2962ff;"></span> EMA 50</label>
