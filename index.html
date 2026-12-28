@@ -115,6 +115,9 @@
   #weinsteinLegend { display:none; gap:14px; flex-wrap:wrap; align-items:center; }
   #weinsteinLegend .lg { display:inline-flex; align-items:center; gap:5px; }
   #weinsteinLegend .sw { width:12px; height:8px; border-radius:2px; display:inline-block; }
+  #almaLegend { display:none; gap:14px; flex-wrap:wrap; align-items:center; }
+  #almaLegend .lg { display:inline-flex; align-items:center; gap:5px; }
+  #almaLegend .sw { width:14px; height:3px; border-radius:2px; display:inline-block; }
   .vol-legend { margin-top:8px; padding:0 4px; font-size:.78rem; color:#4a6085; line-height:1.6; }
   .vol-legend .pill { display:inline-block; padding:1px 8px; border-radius:12px; font-weight:700; margin-right:4px; font-size:.7rem; }
   .vol-legend .p-hve { background:#00E676; color:#000; }
@@ -431,6 +434,7 @@
       <label class="ov-toggle"><input type="checkbox" id="ovVCP" checked><span class="swatch" style="background:#2ecc71"></span>Base/Pivot</label>
       <label class="ov-toggle"><input type="checkbox" id="ovPattern" checked><span class="swatch" style="background:#c0392b;border-style:dashed"></span>VCP pivot</label>
       <label class="ov-toggle"><input type="checkbox" id="ovWeinstein"><span class="swatch" style="background:linear-gradient(135deg,#008000 0 25%,#ff9800 25% 50%,#f23645 50% 75%,#90ee90 75% 100%)"></span>Weinstein Stage Analysis</label>
+      <label class="ov-toggle"><input type="checkbox" id="ovALMA"><span class="swatch" style="background:#00bcd4"></span>ALMA Line (48, 0.15, 6)</label>
     </div>
 
     <p id="intervalNote" class="scan-note" hidden>Indicators use the selected interval. Longer averages require enough bars. Base and VCP signals use daily data.</p>
@@ -470,6 +474,10 @@
       <span class="lg"><span class="sw" style="background:#f23645;"></span>Stage 4 · Declining</span>
       <span class="lg"><span class="sw" style="background:#90ee90;"></span>Stage 1 · Basing</span>
       <span class="lg" id="weinsteinMaLegend"><span class="sw" style="background:#5c6f88;"></span>Weekly 30 SMA</span>
+    </div>
+
+    <div class="vol-legend" id="almaLegend" style="display:none;">
+      <span class="lg" id="almaLegendItem"><span class="sw" style="background:#00bcd4;"></span>ALMA Line (48, 0.15, 6)</span>
     </div>
 
     <div id="vcpInfo" class="vcp-info" style="display:none;">
@@ -1213,6 +1221,9 @@
       const sw = document.querySelector('#weinsteinMaLegend .sw');
       if (sw) sw.style.background = maColor;
     }
+    if (almaSeries) almaSeries.applyOptions({ color: almaColor() });
+    const almaSw = document.querySelector('#almaLegendItem .sw');
+    if (almaSw) almaSw.style.background = almaColor();
   });
   let priceSeries = null;
   let ema10Series = null, ema20Series = null, ema50Series = null, ema200Series = null;
@@ -1236,6 +1247,9 @@
   const WEINSTEIN_MA_LEN = 30, WEINSTEIN_RANGE_PCT = 5;
   let weinsteinSeries = [], weinsteinMaSeries = null;
   let weinsteinColorMap = null, weinsteinMaMap = null;
+  // ALMA (Arnaud Legoux MA), default OFF
+  const ALMA_LEN = 48, ALMA_OFFSET = 0.15, ALMA_SIGMA = 6;
+  let almaSeries = null, almaCache = null;
   let popupCache = { ema10:null, ema20:null, ema50:null, ema200:null,
                      sma150:null, sma200:null, rsRatio:null, rsMax52:null,
                      volMil:null, rows:null };
@@ -1446,6 +1460,32 @@
     if (sw) sw.style.background = maColor;
   }
 
+  // ALMA: Gaussian-weighted MA with length/offset/sigma from the script.
+  // Exact aqua on dark, deeper cyan on light for readability on a white chart.
+  function almaColor() {
+    return document.documentElement.dataset.theme === 'dark' ? '#00ffff' : '#00bcd4';
+  }
+  function computeALMA(values, length = ALMA_LEN, offset = ALMA_OFFSET, sigma = ALMA_SIGMA) {
+    const out = new Array(values ? values.length : 0).fill(null);
+    if (!values || values.length < length) return out;
+    const m = offset * (length - 1), s = length / sigma;
+    const weights = new Array(length);
+    let weightSum = 0;
+    for (let j = 0; j < length; j++) {
+      weights[j] = Math.exp(-((j - m) * (j - m)) / (2 * s * s));
+      weightSum += weights[j];
+    }
+    for (let i = length - 1; i < values.length; i++) {
+      let weightedSum = 0;
+      for (let j = 0; j < length; j++) {
+        const v = values[i - j];
+        if (v != null && isFinite(v)) weightedSum += v * weights[j];
+      }
+      out[i] = weightedSum / weightSum;
+    }
+    return out;
+  }
+
   function ensureMainChart() {
     if (priceChart) return;
     if (typeof LightweightCharts === 'undefined') {
@@ -1488,6 +1528,7 @@
     ema200Series = priceChart.addLineSeries({ color: '#ff9800', lineWidth: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
     sma150Series = priceChart.addLineSeries({ color: '#ffd54f', lineWidth: 1, lineStyle: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
     sma200Series = priceChart.addLineSeries({ color: '#e57373', lineWidth: 1, lineStyle: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
+    almaSeries = priceChart.addLineSeries({ color: almaColor(), lineWidth: 3, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
     rsSeries = priceChart.addLineSeries({ color: '#9c27b0', lineWidth: 1, priceScaleId: 'rs', crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
     priceChart.priceScale('rs').applyOptions({ scaleMargins: { top: 0.85, bottom: 0.02 }, visible: false });
     window.addEventListener('resize', resizeCharts);
@@ -1501,6 +1542,7 @@
     priceSeries = null;
     ema10Series = ema20Series = ema50Series = ema200Series = null;
     sma150Series = sma200Series = rsSeries = null;
+    almaSeries = null; almaCache = null;
     atrUpperSeries = atrLowerSeries = volumeSeries = volMaSeries = null;
     weinsteinSeries = []; weinsteinMaSeries = null;
     weinsteinColorMap = null; weinsteinMaMap = null;
@@ -1753,6 +1795,9 @@
       rows.push(popupRowHTML('Volume', formatIndianVolume(r.v), color, badge));
       if (vm.ma50[idx] != null) rows.push(popupRowHTML('Vol MA 50', formatIndianVolume(vm.ma50[idx]), '#ffeb3b'));
     }
+    const almaToggle = document.getElementById('ovALMA');
+    if (almaToggle && almaToggle.checked && almaCache && almaCache[idx] != null)
+      rows.push(popupRowHTML('ALMA 48', almaCache[idx].toFixed(2), almaColor()));
     const wToggle = document.getElementById('ovWeinstein');
     if (wToggle && wToggle.checked && weinsteinColorMap) {
       const st = WEINSTEIN_STAGES[weinsteinColorMap[idx]];
@@ -1824,6 +1869,13 @@
     setIfChecked('ovEMA20',  ema20Series,  viewSeries.ema20,  cutoff);
     setIfChecked('ovEMA50',  ema50Series,  viewSeries.ema50,  cutoff);
     setIfChecked('ovEMA200', ema200Series, viewSeries.ema200, cutoff);
+    const almaToggle = document.getElementById('ovALMA');
+    const almaOn = !!(almaToggle && almaToggle.checked);
+    almaCache = almaOn ? computeALMA(viewRows.map(r => r.c)) : null;
+    if (almaOn && almaSeries && almaCache) almaSeries.setData(buildLineData(almaCache, cutoff));
+    else if (almaSeries) almaSeries.setData([]);
+    const almaLegend = document.getElementById('almaLegend');
+    if (almaLegend) almaLegend.style.display = almaOn ? 'flex' : 'none';
     if (document.getElementById('ovSMA150').checked && viewCache.sma150)
       sma150Series.setData(buildLineData(viewCache.sma150, cutoff));
     else sma150Series.setData([]);
@@ -1973,7 +2025,7 @@
       rebuildChart();
     });
   }
-  ['ovEMA10','ovEMA20','ovEMA50','ovEMA200','ovSMA150','ovSMA200','ovRS','ovATR','ovVol','ovCross','ovVCP','ovPattern','ovWeinstein'].forEach(id => {
+  ['ovEMA10','ovEMA20','ovEMA50','ovEMA200','ovSMA150','ovSMA200','ovRS','ovATR','ovVol','ovCross','ovVCP','ovPattern','ovWeinstein','ovALMA'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('change', renderChart);
   });
@@ -2996,6 +3048,7 @@
     { id: 'ovEMA50', label: 'EMA 50' },
     { id: 'ovSMA150', label: 'EMA 150' },
     { id: 'ovEMA200', label: 'EMA 200' },
+    { id: 'ovALMA', label: 'ALMA Line (48, 0.15, 6)' },
     { id: 'ovRS', label: 'RS vs Total Market' },
     { id: 'ovATR', label: 'ATR Bands' },
     { id: 'ovVol', label: 'Volume (HVE/HVY/HVQ)' },
@@ -3008,7 +3061,7 @@
     { id: 'sub:macd', label: 'MACD', sub: 'macd' }
   ];
   // Defaults requested
-  var defaultOn = { ovEMA10:true, ovEMA20:true, ovEMA50:true, ovEMA200:true, ovVol:true, ovCross:true, ovVCP:true, ovPattern:true, ovSMA150:false, ovRS:false, ovATR:false, ovWeinstein:false };
+  var defaultOn = { ovEMA10:true, ovEMA20:true, ovEMA50:true, ovEMA200:true, ovVol:true, ovCross:true, ovVCP:true, ovPattern:true, ovSMA150:false, ovRS:false, ovATR:false, ovWeinstein:false, ovALMA:false };
   overlayItems.forEach(function(it){
     if (it.id.indexOf('sub:') === 0) return;
     var el = document.getElementById(it.id);
