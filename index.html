@@ -118,17 +118,6 @@
   #almaLegend { display:none; gap:14px; flex-wrap:wrap; align-items:center; }
   #almaLegend .lg { display:inline-flex; align-items:center; gap:5px; }
   #almaLegend .sw { width:14px; height:3px; border-radius:2px; display:inline-block; }
-  .ms-panel {
-    position:absolute; z-index:5; background:rgba(255,255,255,.92);
-    border:1px solid #d9e2f0; border-radius:8px; padding:6px 9px;
-    font-size:.72rem; color:#1d2b44; pointer-events:none;
-    box-shadow:0 2px 8px rgba(20,40,80,.08); line-height:1.5; min-width:190px;
-  }
-  html[data-theme="dark"] .ms-panel { background:rgba(23,35,53,.92); border-color:#34465e; color:#e1eaf5; }
-  #msSwingInfo { bottom:26px; left:50%; transform:translateX(-50%); }
-  #msSwingLead { top:26px; right:14px; }
-  .ms-title { font-weight:700; margin-bottom:3px; border-bottom:1px solid rgba(120,140,170,.35); padding-bottom:2px; }
-  .ms-row { display:flex; justify-content:space-between; gap:14px; }
   .vol-legend { margin-top:8px; padding:0 4px; font-size:.78rem; color:#4a6085; line-height:1.6; }
   .vol-legend .pill { display:inline-block; padding:1px 8px; border-radius:12px; font-weight:700; margin-right:4px; font-size:.7rem; }
   .vol-legend .p-hve { background:#00E676; color:#000; }
@@ -446,12 +435,6 @@
       <label class="ov-toggle"><input type="checkbox" id="ovPattern" checked><span class="swatch" style="background:#c0392b;border-style:dashed"></span>VCP pivot</label>
       <label class="ov-toggle"><input type="checkbox" id="ovWeinstein"><span class="swatch" style="background:linear-gradient(135deg,#008000 0 25%,#ff9800 25% 50%,#f23645 50% 75%,#90ee90 75% 100%)"></span>Weinstein Stage Analysis</label>
       <label class="ov-toggle"><input type="checkbox" id="ovALMA"><span class="swatch" style="background:#00bcd4"></span>ALMA Line (48, 0.15, 6)</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovMSSwing"><span class="swatch" style="background:linear-gradient(135deg,#3fb68b 0 25%,#ffc400 25% 50%,#e8664a 50% 75%,#90ee90 75% 100%)"></span>MS Swing</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovMSSwingBases" checked><span class="swatch" style="background:#2962ff"></span>MS Swing: Bases / Pivots</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovMSSwingRS" checked><span class="swatch" style="background:rgba(255,235,59,1)"></span>MS Swing: RS Line (Nifty 500)</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovMSSwingVol" checked><span class="swatch" style="background:#ffc400"></span>MS Swing: HVE / HVY / HVQ</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovMSSwingTables" checked><span class="swatch" style="background:#8aa0bd"></span>MS Swing: Info / Distance Tables</label>
-      <label class="ov-toggle"><input type="checkbox" id="ovMSSwingExtra"><span class="swatch" style="background:#e040fb"></span>MS Swing: Extra MAs / Supertrend / S-R</label>
     </div>
 
     <p id="intervalNote" class="scan-note" hidden>Indicators use the selected interval. Longer averages require enough bars. Base and VCP signals use daily data.</p>
@@ -464,8 +447,6 @@
         <i class="fas fa-chart-area" style="font-size:3rem;"></i>
         <p>Search a stock above to see its 5-year price chart</p>
       </div>
-      <div id="msSwingInfo" class="ms-panel" style="display:none;"></div>
-      <div id="msSwingLead" class="ms-panel" style="display:none;"></div>
     </div>
 
     <div id="subChartWrap">
@@ -689,7 +670,6 @@
 <script src="scoring.js?v=4"></script>
 <script src="chart-timeframes.js?v=1"></script>
 <script src="weinstein.js?v=1"></script>
-<script src="ms-swing.js?v=1"></script>
 
 <script>
 (function () {
@@ -1244,7 +1224,6 @@
     if (almaSeries) almaSeries.applyOptions({ color: almaColor() });
     const almaSw = document.querySelector('#almaLegendItem .sw');
     if (almaSw) almaSw.style.background = almaColor();
-    for (let k = 0; k < msBgSeries.length; k++) msBgSeries[k].applyOptions({ color: msBgColor([1,2,3,4][k]) });
   });
   let priceSeries = null;
   let ema10Series = null, ema20Series = null, ema50Series = null, ema200Series = null;
@@ -1271,11 +1250,6 @@
   // ALMA (Arnaud Legoux MA), default OFF
   const ALMA_LEN = 48, ALMA_OFFSET = 0.15, ALMA_SIGMA = 6;
   let almaSeries = null, almaCache = null;
-  // MS Swing mimic (protected script recreated from readable settings, no alerts)
-  let msSwing = null;
-  let msNifty500Cache = null, msNifty500Time = 0, msNifty500Pending = null;
-  let msSeries = { bg:null, rs:null, baseLines:[], extraMAs:[], supertrend:[], srLines:[] };
-  let msView = null;
   let popupCache = { ema10:null, ema20:null, ema50:null, ema200:null,
                      sma150:null, sma200:null, rsRatio:null, rsMax52:null,
                      volMil:null, rows:null };
@@ -1512,338 +1486,6 @@
     return out;
   }
 
-  /* ---------------- MS SWING MIMIC (Market Strength, no alerts) ---------------- */
-  const MS_COLORS = { hve:'#FFC400', hvy:'#9C6BFF', hvq:'#2EC4F1', up:'#3FB68B', down:'#E8664A',
-    rs:'rgba(255,235,59,1)', rsHigh:'#2962FF', rsLead:'#00C853', base:'#2962FF',
-    ma1:'#FF9800', ma2:'#E040FB', ma3:'#787B86', res:'#E8664A', sup:'#3FB68B' };
-  let msBgSeries = [];
-  function msSwingOn() { const el = document.getElementById('ovMSSwing'); return !!(el && el.checked); }
-  function msSubOn(id) { const el = document.getElementById(id); return !!(el && el.checked); }
-  function msBgColor(stage) {
-    const dark = document.documentElement.dataset.theme === 'dark';
-    const light = { 1:'rgba(144,238,144,0.13)', 2:'rgba(63,182,139,0.15)',
-      3:'rgba(255,196,0,0.13)', 4:'rgba(232,102,74,0.15)' };
-    const night = { 1:'rgba(144,238,144,0.10)', 2:'rgba(63,182,139,0.14)',
-      3:'rgba(255,196,0,0.12)', 4:'rgba(232,102,74,0.14)' };
-    return (dark ? night : light)[stage];
-  }
-  function ensureMSSwingBgSeries() {
-    if (!msSwingOn() || !priceChart || msBgSeries.length) return;
-    priceChart.priceScale('msbg').applyOptions({ scaleMargins: { top:0, bottom:0 }, visible:false });
-    for (const st of [1,2,3,4]) {
-      msBgSeries.push(priceChart.addHistogramSeries({
-        priceScaleId:'msbg', base:0, color:msBgColor(st),
-        priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false
-      }));
-    }
-  }
-  function clearMSSwingSeries() {
-    if (priceChart) {
-      const all = [msSeries.rs, ...msSeries.baseLines, ...msSeries.extraMAs,
-        ...msSeries.supertrend, ...msSeries.srLines];
-      for (const s of all) { try { if (s) priceChart.removeSeries(s); } catch (e) {} }
-    }
-    msSeries = { bg:null, rs:null, baseLines:[], extraMAs:[], supertrend:[], srLines:[] };
-    msView = null;
-  }
-  function hideMSSwingPanels() {
-    for (const id of ['msSwingInfo','msSwingLead']) {
-      const el = document.getElementById(id);
-      if (el) el.style.display = 'none';
-    }
-  }
-  async function getNifty500Rows() {
-    const now = Date.now();
-    if (msNifty500Cache && now - msNifty500Time < 10 * 60 * 1000) return msNifty500Cache;
-    if (msNifty500Pending) return msNifty500Pending;
-    msNifty500Pending = (async () => {
-      // Yahoo exposes no history for Nifty 500 (^CNX500); use Nifty Total Market
-      // (broad-market proxy already used by our RS engine), then Nifty 50 fallback.
-      const tm = await getTotalMarketRows();
-      if (tm && tm.length > 300) { msNifty500Cache = tm; msNifty500Time = Date.now(); return msNifty500Cache; }
-      try {
-        const res = await loadDaily('^NSEI');
-        if (res && res.rows && res.rows.length > 300) {
-          msNifty500Cache = res.rows; msNifty500Time = Date.now();
-          return msNifty500Cache;
-        }
-      } catch (e) {}
-      return msNifty500Cache;
-    })().finally(() => { msNifty500Pending = null; });
-    return msNifty500Pending;
-  }
-  function loadMSSwingBenchmark() {
-    if (!msSwingOn() || !lastRows) return;
-    getNifty500Rows().then(rows => {
-      if (rows && msSwingOn()) renderMSSwingOverlay(Date.now() - chartYears * 365.25 * 86400000);
-    });
-  }
-  function msSegments(parts) {
-    // parts = array of arrays [{time, value}]; insert whitespace gaps between segments
-    const out = [];
-    for (let k = 0; k < parts.length; k++) {
-      if (!parts[k].length) continue;
-      if (out.length) out.push({ time: parts[k][0].time });
-      out.push(...parts[k]);
-    }
-    return out;
-  }
-  function msTimeAtOrAfter(times, t) {
-    for (let i = 0; i < times.length; i++) if (times[i] >= t) return times[i];
-    return times.length ? times[times.length - 1] : null;
-  }
-  function msViewTimes(cutoff) {
-    const out = [];
-    for (let i = 0; i < viewRows.length; i++) {
-      if (viewRows[i].t < cutoff) continue;
-      out.push(Math.floor(viewRows[i].t / 1000));
-    }
-    return out;
-  }
-  function msBuildStageBg(a, cutoff) {
-    const times = msViewTimes(cutoff);
-    const groups = { 1:[], 2:[], 3:[], 4:[] };
-    for (let i = 0; i < viewRows.length; i++) {
-      const r = viewRows[i];
-      if (r.t < cutoff) continue;
-      const st = a.stage[msView.wIdxByView[i]] || 1;
-      groups[st].push({ time: Math.floor(r.t / 1000), value: 1 });
-    }
-    for (let k = 0; k < msBgSeries.length; k++) {
-      const st = [1,2,3,4][k], byTime = new Map(groups[st].map(p => [p.time, p]));
-      msBgSeries[k].setData(byTime.size ? times.map(t => byTime.get(t) || { time:t }) : []);
-    }
-  }
-  function msBuildRS(a, cutoff) {
-    if (!msSubOn('ovMSSwingRS') || !a.rs) return;
-    const pts = [], highs = [], leads = [];
-    for (let v = 0; v < viewRows.length; v++) {
-      const r = viewRows[v];
-      if (r.t < cutoff) continue;
-      const d = msView.endIndices[v];
-      const val = a.rs.rs[d];
-      if (val == null || !isFinite(val)) continue;
-      const time = Math.floor(r.t / 1000);
-      pts.push({ time, value: val });
-      if (a.rs.leadPrice[d]) leads.push({ time, position:'aboveBar', color:MS_COLORS.rsLead, shape:'circle', size:1 });
-      else if (a.rs.newHigh[d]) highs.push({ time, position:'aboveBar', color:MS_COLORS.rsHigh, shape:'circle', size:1 });
-    }
-    if (!pts.length) return;
-    priceChart.priceScale('msrs').applyOptions({ scaleMargins:{ top:0.72, bottom:0.04 }, visible:false });
-    msSeries.rs = priceChart.addLineSeries({
-      color:MS_COLORS.rs, lineWidth:2, priceScaleId:'msrs',
-      crosshairMarkerVisible:false, priceLineVisible:false, lastValueVisible:false
-    });
-    msSeries.rs.setData(pts);
-    msSeries.rs.setMarkers([...highs, ...leads].slice(-60).sort((x,y) => x.time - y.time));
-  }
-  function msBuildBases(a, cutoff) {
-    if (!msSubOn('ovMSSwingBases') || !a.bases.length) return;
-    const allTimes = msViewTimes(cutoff);
-    if (!allTimes.length) return;
-    const recent = a.bases.slice(-8);
-    const pivotParts = [], buyParts = [], lowParts = [], boMarkers = [];
-    for (const b of recent) {
-      const t0 = msTimeAtOrAfter(allTimes, Math.floor(a.weekly[b.start].t / 1000));
-      const tp = msTimeAtOrAfter(allTimes, Math.floor(a.weekly[b.pivotIdx].t / 1000));
-      const tb = msTimeAtOrAfter(allTimes, Math.floor(a.weekly[b.breakoutIdx].t / 1000));
-      if (!t0 || !tp || !tb || tp < cutoff / 1000) continue;
-      const end = Math.min(allTimes[allTimes.length - 1], tb + 86400 * 14);
-      pivotParts.push([{ time:tp, value:b.pivot }, { time:end, value:b.pivot }]);
-      buyParts.push([{ time:tp, value:b.buyPt }, { time:end, value:b.buyPt }]);
-      lowParts.push([{ time:t0, value:b.low }, { time:tb, value:b.low }]);
-      boMarkers.push({ time:tb, position:'belowBar', color:MS_COLORS.base, shape:'arrowUp', size:1,
-        text:'BO ' + b.pivot.toFixed(1) });
-    }
-    const add = (parts, color, style) => {
-      for (const seg of parts) {
-        if (seg.length < 2) continue;
-        const s = priceChart.addLineSeries({ color, lineWidth:1, lineStyle:style,
-          crosshairMarkerVisible:false, priceLineVisible:false, lastValueVisible:false });
-        s.setData(seg);
-        msSeries.baseLines.push(s);
-      }
-    };
-    add(lowParts, 'rgba(41,98,255,0.45)', 2);
-    add(buyParts, 'rgba(41,98,255,0.55)', 1);
-    add(pivotParts, MS_COLORS.base, 1);
-    msView.boMarkers = boMarkers;
-  }
-  function msBuildExtra(a, cutoff) {
-    if (!msSubOn('ovMSSwingExtra') || !viewRows || viewRows.length < 30) return;
-    const closes = viewRows.map(r => r.c);
-    const maDefs = [[21,'EMA',MS_COLORS.ma1], [50,'SMA',MS_COLORS.ma2], [200,'SMA',MS_COLORS.ma3]];
-    for (const [len, type, color] of maDefs) {
-      const arr = window.MSSwing.movingAverage(closes, len, type);
-      const pts = [];
-      for (let v = 0; v < viewRows.length; v++) {
-        if (viewRows[v].t < cutoff || arr[v] == null) continue;
-        pts.push({ time:Math.floor(viewRows[v].t / 1000), value:arr[v] });
-      }
-      if (pts.length) {
-        const s = priceChart.addLineSeries({ color, lineWidth:1,
-          crosshairMarkerVisible:false, priceLineVisible:false, lastValueVisible:false });
-        s.setData(pts);
-        msSeries.extraMAs.push(s);
-      }
-    }
-    // Supertrend (10, 3) on chart timeframe
-    const atrArr = atr(viewRows, 10), n = viewRows.length;
-    let upper = new Array(n).fill(null), lower = new Array(n).fill(null), dir = 1, segDir = 1;
-    const upParts = [], dnParts = [];
-    for (let i = 10; i < n; i++) {
-      if (atrArr[i] == null) continue;
-      const mid = (viewRows[i].h + viewRows[i].l) / 2;
-      let fu = mid + 3 * atrArr[i], fl = mid - 3 * atrArr[i];
-      const pu = upper[i-1], pl = lower[i-1];
-      if (pu != null && pl != null) {
-        if (pu > upper[i] || viewRows[i-1].c > pu) fu = Math.min(fu, pu);
-        if (pl < lower[i] || viewRows[i-1].c < pl) fl = Math.max(fl, pl);
-      }
-      upper[i] = fu; lower[i] = fl;
-      if (viewRows[i].c > (pu != null ? pu : fl)) dir = 1;
-      else if (viewRows[i].c < (pl != null ? pl : fu)) dir = -1;
-      if (viewRows[i].t < cutoff) { segDir = dir; continue; }
-      const pt = { time:Math.floor(viewRows[i].t / 1000), value: dir === 1 ? fl : fu };
-      const target = dir === 1 ? upParts : dnParts;
-      if (!target.length || segDir !== dir) target.push([pt]);
-      else target.at(-1).push(pt);
-      segDir = dir;
-    }
-    for (const [parts, color] of [[upParts, MS_COLORS.up], [dnParts, MS_COLORS.down]]) {
-      const clean = parts.map(seg => seg.filter(p => p.value != null));
-      if (!clean.length) continue;
-      const s = priceChart.addLineSeries({ color, lineWidth:2,
-        crosshairMarkerVisible:false, priceLineVisible:false, lastValueVisible:false });
-      s.setData(msSegments(clean));
-      msSeries.supertrend.push(s);
-    }
-    // Auto support / resistance (pivot strength 5, 0.6x ATR thickness, min 2 touches)
-    const pivots = [];
-    const strength = 5;
-    for (let i = strength; i < n - strength; i++) {
-      let hi = true, lo = true;
-      for (let k = 1; k <= strength; k++) {
-        if (viewRows[i].h <= viewRows[i-k].h || viewRows[i].h <= viewRows[i+k].h) hi = false;
-        if (viewRows[i].l >= viewRows[i-k].l || viewRows[i].l >= viewRows[i+k].l) lo = false;
-      }
-      if (hi) pivots.push({ price:viewRows[i].h, time:Math.floor(viewRows[i].t/1000), type:'res' });
-      if (lo) pivots.push({ price:viewRows[i].l, time:Math.floor(viewRows[i].t/1000), type:'sup' });
-    }
-    const last = viewRows[n-1].c, thick = (atrArr[n-1] || last * 0.02) * 0.6;
-    const clusters = [];
-    for (const p of pivots) {
-      let c = clusters.find(x => Math.abs(x.price - p.price) <= thick && x.type === p.type);
-      if (!c) { c = { price:p.price, type:p.type, touches:0, first:p.time }; clusters.push(c); }
-      c.price = (c.price * c.touches + p.price) / (c.touches + 1);
-      c.touches++; c.first = Math.min(c.first, p.time);
-    }
-    const res = clusters.filter(c => c.type === 'res' && c.touches >= 2 && c.price > last)
-      .sort((a,b) => a.price - b.price).slice(0,3);
-    const sup = clusters.filter(c => c.type === 'sup' && c.touches >= 2 && c.price < last)
-      .sort((a,b) => b.price - a.price).slice(0,3);
-    const endT = Math.floor(viewRows[n-1].t / 1000);
-    for (const [arr, color] of [[res, MS_COLORS.res], [sup, MS_COLORS.sup]]) {
-      for (const c of arr) {
-        const s = priceChart.addLineSeries({ color, lineWidth:1, lineStyle:3,
-          crosshairMarkerVisible:false, priceLineVisible:false, lastValueVisible:false });
-        s.setData([{ time:Math.max(c.first, Math.floor(cutoff/1000)), value:c.price }, { time:endT, value:c.price }]);
-        msSeries.srLines.push(s);
-      }
-    }
-    msView.srLevels = { res, sup };
-  }
-  function msSwingMarkers(cutoff) {
-    if (!msSwingOn() || !msView) return [];
-    const out = [];
-    if (msSubOn('ovMSSwingBases') && Array.isArray(msView.boMarkers)) out.push(...msView.boMarkers);
-    if (msSubOn('ovMSSwingVol')) {
-      const vm = computeVolumeMilestones(viewRows, chartInterval);
-      for (let v = 0; v < viewRows.length; v++) {
-        if (viewRows[v].t < cutoff) continue;
-        const tag = vm.hve[v] ? 'HVE' : vm.hvy[v] ? 'HVY' : vm.hvq[v] ? 'HVQ' : null;
-        if (!tag) continue;
-        out.push({ time:Math.floor(viewRows[v].t/1000), position:'aboveBar',
-          color:MS_COLORS[tag.toLowerCase()], shape:'square', size:1, text:tag });
-      }
-    }
-    return out.slice(-80);
-  }
-  function msPct(a, b) { return (a && b) ? (a / b - 1) * 100 : null; }
-  function updateMSSwingTables(idx) {
-    const info = document.getElementById('msSwingInfo'), lead = document.getElementById('msSwingLead');
-    if (!msSwingOn() || !msSubOn('ovMSSwingTables') || !msView || !msSwing) {
-      hideMSSwingPanels(); return;
-    }
-    const a = msSwing;
-    const v = Math.max(0, Math.min(viewRows.length - 1, idx == null ? viewRows.length - 1 : idx));
-    const d = msView.endIndices[v], w = msView.wIdxByView[v], r = viewRows[v];
-    if (!r || a.ma[w] == null) { hideMSSwingPanels(); return; }
-    const st = a.stage[w] || 1, name = window.MSSwing.STAGE_NAMES[st], col = window.MSSwing.STAGE_COLORS[st];
-    let wks = 1;
-    for (let k = w - 1; k >= 0 && a.stage[k] === st; k--) wks++;
-    const lastBase = a.bases.filter(b => b.pivotIdx <= w).slice(-1)[0];
-    const pxFromPivot = lastBase ? msPct(r.c, lastBase.pivot) : null;
-    const ema21View = window.MSSwing.movingAverage(viewRows.map(x => x.c), 21, 'EMA')[v];
-    const pxFromEma = msPct(r.c, ema21View);
-    let hi52 = -Infinity;
-    for (let k = Math.max(0, d - 251); k <= d; k++) if (lastRows[k].h > hi52) hi52 = lastRows[k].h;
-    const pxFromHigh = isFinite(hi52) ? msPct(r.c, hi52) : null;
-    const rsVal = a.rs ? a.rs.rs[d] : null;
-    let udUp = 0, udDn = 0;
-    for (let k = Math.max(1, d - 49); k <= d; k++) {
-      if (lastRows[k].c >= lastRows[k-1].c) udUp += lastRows[k].v || 0;
-      else udDn += lastRows[k].v || 0;
-    }
-    const udRatio = udDn > 0 ? (udUp / udDn).toFixed(2) : '—';
-    const row = (k, val, color) => `<div class="ms-row"><span>${k}</span><b${color ? ` style="color:${color}"` : ''}>${val}</b></div>`;
-    const pctStr = x => x == null ? '—' : (x >= 0 ? '+' : '') + x.toFixed(2) + '%';
-    const leadTxt = rsVal == null ? '—' : (rsVal >= 100 ? 'Leading' : 'Lagging');
-    const leadCol = rsVal == null ? '' : (rsVal >= 100 ? MS_COLORS.up : MS_COLORS.down);
-    const sr = msSubOn('ovMSSwingExtra') && msView.srLevels ? msView.srLevels : null;
-    info.innerHTML = `<div class="ms-title" style="color:${col}">${name}</div>` +
-      row('30W SMA', a.ma[w].toFixed(2)) +
-      row('Slope (4W)', (a.slope[w] == null ? '—' : a.slope[w].toFixed(2) + '%')) +
-      row('Weeks in stage', wks) +
-      row('Last pivot', lastBase ? lastBase.pivot.toFixed(2) + ' (' + lastBase.weeks + 'W)' : '—') +
-      row('Buy zone', lastBase ? lastBase.buyPt.toFixed(2) : '—') +
-      row('Mansfield RS', rsVal == null ? '—' : rsVal.toFixed(2), rsVal == null ? '' : MS_COLORS.rs);
-    lead.innerHTML = `<div class="ms-title">Leadership &amp; Distance</div>` +
-      row('% from pivot', pctStr(pxFromPivot)) +
-      row('% from EMA 21 (D)', pctStr(pxFromEma)) +
-      row('% from 52W high', pctStr(pxFromHigh)) +
-      row('Stock vs Nifty 500', leadTxt, leadCol) +
-      row('Sector leading', 'n/a') +
-      row('U/D vol ratio (50)', udRatio) +
-      (sr ? row('Auto S/R', (sr.sup[0] ? sr.sup[0].price.toFixed(1) : '—') + ' / ' + (sr.res[0] ? sr.res[0].price.toFixed(1) : '—')) : '');
-    info.style.display = 'flex'; lead.style.display = 'flex';
-    info.style.flexDirection = 'column'; lead.style.flexDirection = 'column';
-  }
-  function renderMSSwingOverlay(cutoff) {
-    clearMSSwingSeries();
-    if (!msSwingOn() || !lastRows || !viewRows || !window.MSSwing) {
-      hideMSSwingPanels(); return;
-    }
-    const agg = window.ChartTimeframes.aggregate(lastRows, 'W');
-    const a = window.MSSwing.analyze(lastRows, msNifty500Cache);
-    if (!a) { hideMSSwingPanels(); return; }
-    msSwing = a;
-    const wIdxByView = new Array(viewRows.length).fill(0);
-    let wi = 0;
-    for (let i = 0; i < viewRows.length; i++) {
-      while (wi + 1 < a.weekly.length && a.weekly[wi + 1].t <= viewRows[i].t) wi++;
-      wIdxByView[i] = wi;
-    }
-    msView = { endIndices: window.ChartTimeframes.aggregate(lastRows, chartInterval).endIndices,
-      wIdxByView, boMarkers: [], srLevels: null };
-    ensureMSSwingBgSeries();
-    msBuildStageBg(a, cutoff);
-    msBuildRS(a, cutoff);
-    msBuildBases(a, cutoff);
-    msBuildExtra(a, cutoff);
-    updateMSSwingTables(viewRows.length - 1);
-  }
-
   function ensureMainChart() {
     if (priceChart) return;
     if (typeof LightweightCharts === 'undefined') {
@@ -1879,7 +1521,6 @@
     priceChart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     atrLowerSeries = priceChart.addLineSeries({ color: 'rgba(255,152,0,0.55)', lineWidth: 1, lineStyle: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
     atrUpperSeries = priceChart.addLineSeries({ color: 'rgba(255,152,0,0.55)', lineWidth: 1, lineStyle: 2, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
-    ensureMSSwingBgSeries();
     priceSeries = createPriceSeries(chartType);
     ema10Series  = priceChart.addLineSeries({ color: '#00bcd4', lineWidth: 1, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
     ema20Series  = priceChart.addLineSeries({ color: '#e91e63', lineWidth: 1, crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false });
@@ -1905,7 +1546,6 @@
     atrUpperSeries = atrLowerSeries = volumeSeries = volMaSeries = null;
     weinsteinSeries = []; weinsteinMaSeries = null;
     weinsteinColorMap = null; weinsteinMaMap = null;
-    msBgSeries = []; clearMSSwingSeries(); hideMSSwingPanels();
     vcpSeries = [];
     renderChart();
   }
@@ -2124,7 +1764,6 @@
     }
     if (idx < 0) { popup.style.display = 'none'; return; }
     const r = viewRows[idx];
-    updateMSSwingTables(idx);
     const rows = [];
 
     if (document.getElementById('ovEMA10').checked && viewCache.ema10 && viewCache.ema10[idx] != null)
@@ -2167,13 +1806,6 @@
         const maColor = document.documentElement.dataset.theme === 'dark' ? '#ffffff' : '#5c6f88';
         rows.push(popupRowHTML('Weekly 30 SMA', weinsteinMaMap[idx].toFixed(2), maColor));
       }
-    }
-    if (msSwingOn() && msSwing && msView) {
-      const w = msView.wIdxByView[idx], a = msSwing, st = a.stage[w] || 1;
-      rows.push(popupRowHTML('MS Swing', window.MSSwing.STAGE_NAMES[st], window.MSSwing.STAGE_COLORS[st]));
-      if (a.ma[w] != null) rows.push(popupRowHTML('MS 30W SMA', a.ma[w].toFixed(2)));
-      const d = msView.endIndices[idx];
-      if (a.rs && a.rs.rs[d] != null) rows.push(popupRowHTML('Mansfield RS', a.rs.rs[d].toFixed(2), MS_COLORS.rs));
     }
 
     if (!rows.length) { popup.style.display = 'none'; return; }
@@ -2233,7 +1865,6 @@
     }
     priceSeries.setData(priceData);
     renderWeinsteinOverlay(priceData, cutoff);
-    renderMSSwingOverlay(cutoff);
     setIfChecked('ovEMA10',  ema10Series,  viewSeries.ema10,  cutoff);
     setIfChecked('ovEMA20',  ema20Series,  viewSeries.ema20,  cutoff);
     setIfChecked('ovEMA50',  ema50Series,  viewSeries.ema50,  cutoff);
@@ -2268,8 +1899,7 @@
     }
     updateVolLegend(volM, cutoff);
     const emaCross = document.getElementById('ovCross').checked ? buildEmaCrossMarkerSets(cutoff) : { price: [] };
-    const allMarkers = buildAllMarkers(cutoff, emaCross.price).concat(msSwingMarkers(cutoff));
-    priceSeries.setMarkers(allMarkers.sort((a,b) => a.time - b.time));
+    priceSeries.setMarkers(buildAllMarkers(cutoff, emaCross.price));
     // Keep EMA lines clean (no cross markers on EMA lines).
     if (ema10Series) ema10Series.setMarkers([]);
     if (ema20Series) ema20Series.setMarkers([]);
@@ -2396,16 +2026,6 @@
     });
   }
   ['ovEMA10','ovEMA20','ovEMA50','ovEMA200','ovSMA150','ovSMA200','ovRS','ovATR','ovVol','ovCross','ovVCP','ovPattern','ovWeinstein','ovALMA'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('change', renderChart);
-  });
-  const msMasterToggle = document.getElementById('ovMSSwing');
-  if (msMasterToggle) msMasterToggle.addEventListener('change', () => {
-    if (!msMasterToggle.checked) hideMSSwingPanels();
-    rebuildChart();
-    if (msMasterToggle.checked) loadMSSwingBenchmark();
-  });
-  ['ovMSSwingBases','ovMSSwingRS','ovMSSwingVol','ovMSSwingTables','ovMSSwingExtra'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('change', renderChart);
   });
@@ -2871,7 +2491,6 @@
           window.NSEMF?.getScoringSignal(sym));
         document.dispatchEvent(new CustomEvent('setup-scored', {detail:{symbol:sym, setup}}));
         renderChart();
-        loadMSSwingBenchmark();
         renderVCPInfo(lastBaseInfo);
         renderPatternInfo(lastPatterns);
         setStatus('✅ Loaded ' + sym + ' via ' + proxy + ' @ ' + host.split('.')[0] +
@@ -3437,19 +3056,12 @@
     { id: 'ovVCP', label: 'Base/Pivot' },
     { id: 'ovPattern', label: 'VCP pivot' },
     { id: 'ovWeinstein', label: 'Weinstein Stage Analysis' },
-    { id: 'ovMSSwing', label: 'MS Swing (Market Strength)' },
-    { id: 'ovMSSwingBases', label: 'MS Swing: Bases / Pivots' },
-    { id: 'ovMSSwingRS', label: 'MS Swing: RS Line (Nifty 500)' },
-    { id: 'ovMSSwingVol', label: 'MS Swing: HVE / HVY / HVQ' },
-    { id: 'ovMSSwingTables', label: 'MS Swing: Info / Distance Tables' },
-    { id: 'ovMSSwingExtra', label: 'MS Swing: Extra MAs / Supertrend / S-R' },
     { id: 'sub:rsi', label: 'RSI', sub: 'rsi' },
     { id: 'sub:mfi', label: 'MFI', sub: 'mfi' },
     { id: 'sub:macd', label: 'MACD', sub: 'macd' }
   ];
   // Defaults requested
-  var defaultOn = { ovEMA10:true, ovEMA20:true, ovEMA50:true, ovEMA200:true, ovVol:true, ovCross:true, ovVCP:true, ovPattern:true, ovSMA150:false, ovRS:false, ovATR:false, ovWeinstein:false, ovALMA:false,
-    ovMSSwing:false, ovMSSwingBases:true, ovMSSwingRS:true, ovMSSwingVol:true, ovMSSwingTables:true, ovMSSwingExtra:false };
+  var defaultOn = { ovEMA10:true, ovEMA20:true, ovEMA50:true, ovEMA200:true, ovVol:true, ovCross:true, ovVCP:true, ovPattern:true, ovSMA150:false, ovRS:false, ovATR:false, ovWeinstein:false, ovALMA:false };
   overlayItems.forEach(function(it){
     if (it.id.indexOf('sub:') === 0) return;
     var el = document.getElementById(it.id);
